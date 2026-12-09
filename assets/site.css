@@ -1,0 +1,445 @@
+/* King Presbyterian Reformed Church — site styles */
+
+:root {
+  --navy: #17243A;
+  --navy-line: #5B6884;
+  --cream: #F6F1E6;
+  --paper: #FBF8F1;
+  --rule: #D8CFBB;
+  --ink: #1E2430;
+  --muted: #5A5F6B;
+  --gold: #D9C89A;
+  --gold-rule: #B9A77A;
+  --soft: #C9C3B4;
+  --accent: #7B2030;
+  --accent-dark: #4F1420;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 20px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--accent); }
+a:hover { color: var(--accent-dark); }
+
+a:focus-visible,
+iframe:focus-visible {
+  outline: 2px solid var(--gold-rule);
+  outline-offset: 3px;
+}
+
+h1, h2, h3, p { margin: 0; }
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--paper);
+  color: var(--navy);
+  padding: 10px 16px;
+  z-index: 10;
+}
+.skip:focus { left: 8px; top: 8px; }
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.caps {
+  font-size: 14px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* Header */
+
+.site-header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.site-header .wrap {
+  padding-top: 18px;
+  padding-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  text-decoration: none;
+  color: var(--navy);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.brand:hover { color: var(--navy); }
+.brand-name {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.brand-place {
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.site-nav a {
+  color: var(--navy);
+  text-decoration: none;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 12px 0;
+}
+.site-nav a:hover { color: var(--accent); }
+
+/* Hero */
+
+.hero {
+  background: var(--navy);
+  color: var(--cream);
+}
+.hero-inner {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 88px 24px 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 26px;
+}
+.hero .caps { color: var(--gold); }
+.hero h1 {
+  font-weight: 500;
+  font-size: clamp(38px, 6vw, 66px);
+  line-height: 1.1;
+}
+.hero-rule {
+  width: 64px;
+  height: 1px;
+  background: var(--gold-rule);
+}
+.hero-verse {
+  font-style: italic;
+  font-size: 24px;
+  line-height: 1.5;
+  max-width: 680px;
+}
+.hero-ref {
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.hero-facts {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 48px;
+  padding: 22px 36px;
+  border: 1px solid var(--navy-line);
+}
+.hero-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hero-fact-label {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.hero-fact-value { font-size: 28px; }
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.btn {
+  display: inline-block;
+  text-decoration: none;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 14px 28px;
+  border: 1px solid transparent;
+}
+.btn-light {
+  background: var(--cream);
+  color: var(--navy);
+}
+.btn-light:hover {
+  background: #fff;
+  color: var(--navy);
+}
+.btn-outline {
+  border-color: var(--cream);
+  color: var(--cream);
+}
+.btn-outline:hover {
+  background: rgba(246, 241, 230, 0.12);
+  color: var(--cream);
+}
+.btn-navy {
+  background: var(--navy);
+  color: var(--cream);
+}
+.btn-navy:hover {
+  background: #22324F;
+  color: var(--cream);
+}
+
+/* Welcome */
+
+.welcome {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 72px 24px 64px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.welcome .caps { color: var(--accent); }
+.welcome-lead {
+  font-size: 24px;
+  line-height: 1.55;
+}
+.welcome-pastor { color: var(--muted); }
+
+/* Sections */
+
+.band {
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.section {
+  padding-top: 72px;
+  padding-bottom: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.section-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.section-head .caps { color: var(--accent); }
+.section-head h2 {
+  font-weight: 500;
+  font-size: clamp(32px, 5vw, 42px);
+  line-height: 1.15;
+  color: var(--navy);
+}
+.section-head p {
+  max-width: 620px;
+  color: var(--muted);
+}
+
+/* What we believe */
+
+.beliefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 36px 48px;
+}
+.belief {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 2px solid var(--navy);
+}
+.belief h3 {
+  font-weight: 600;
+  font-size: 26px;
+  color: var(--navy);
+}
+
+/* Sermons */
+
+.sermon-frame {
+  background: var(--navy);
+  padding: 16px;
+}
+.sermon-frame iframe {
+  display: block;
+  border: 0;
+}
+.sermon-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 14px 32px;
+}
+
+/* Plan a visit */
+
+.visit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px 56px;
+}
+.visit-facts {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.visit-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.visit-fact h3 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.visit-fact-big {
+  font-size: 26px;
+  color: var(--navy);
+}
+.visit-fact a {
+  padding: 10px 0;
+  align-self: flex-start;
+}
+.visit-more {
+  flex: 1.4 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.expect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.expect h3 {
+  font-weight: 600;
+  font-size: 26px;
+  color: var(--navy);
+}
+.map {
+  border: 1px solid var(--rule);
+  background: var(--cream);
+}
+.map iframe {
+  display: block;
+  width: 100%;
+  height: 320px;
+  border: 0;
+}
+
+/* Footer */
+
+.site-footer {
+  background: var(--navy);
+  color: var(--cream);
+}
+.site-footer .wrap {
+  padding-top: 48px;
+  padding-bottom: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 56px;
+  justify-content: space-between;
+  font-size: 18px;
+}
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.footer-name {
+  font-size: 22px;
+  font-weight: 600;
+}
+.footer-soft { color: var(--soft); }
+.site-footer a {
+  color: var(--cream);
+  padding: 8px 0;
+}
+.site-footer a:hover { color: var(--gold); }
+
+/* Simple message page (404) */
+
+.message {
+  min-height: 60vh;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 96px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.message h1 {
+  font-weight: 500;
+  font-size: clamp(34px, 5vw, 48px);
+  color: var(--navy);
+}
+
+/* Small screens */
+
+@media (max-width: 640px) {
+  body { font-size: 19px; }
+  .site-header .wrap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .site-nav { gap: 0 22px; }
+  .site-nav a { font-size: 14px; letter-spacing: 0.12em; }
+  .hero-inner { padding: 64px 20px 60px; gap: 22px; }
+  .hero-verse { font-size: 21px; }
+  .hero-facts { padding: 20px 22px; gap: 18px 32px; }
+  .hero-fact-value { font-size: 24px; }
+  .welcome { padding: 56px 20px 48px; }
+  .welcome-lead { font-size: 22px; }
+  .section { padding-top: 56px; padding-bottom: 56px; gap: 32px; }
+  .sermon-frame { padding: 8px; }
+  .map iframe { height: 280px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
