@@ -698,3 +698,60 @@ h1, h2, h3, p { margin: 0; }
   .distinctive h3 { font-size: 27px; }
   .bulletin-frame iframe { height: 520px; }
 }
+
+/* ---------- Logo mark ---------- */
+
+.brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.brand-mark {
+  flex: none;
+  width: 50px;
+  height: auto;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.mark-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.mark-rule span {
+  width: 96px;
+  height: 1px;
+  background: var(--gold-rule);
+}
+.mark-rule img {
+  width: 60px;
+  height: auto;
+}
+.page-hero .mark-rule span { width: 64px; }
+.page-hero .mark-rule img { width: 42px; }
+
+.footer-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+.footer-brand img {
+  flex: none;
+  width: 58px;
+  height: auto;
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .brand { gap: 12px; }
+  .brand-mark { width: 44px; }
+  .mark-rule span { width: 64px; }
+  .mark-rule img { width: 52px; }
+  .footer-brand { gap: 16px; }
+  .footer-brand img { width: 48px; }
+}
