@@ -4,7 +4,7 @@ Static site for https://kingpres.com, served by GitHub Pages from the `main` bra
 
 - `index.html` — home page (welcome, links to each page, Plan a Visit)
 - `about.html` — Beliefs and Distinctives
-- `leadership.html` — pastor and elders
+- `leadership.html` — moderator and elders
 - `sermons.html` — SermonAudio sermon browser
 - `bulletin.html` — weekly bulletin; shows `bulletin/current.pdf` when that file exists
 - `assets/site.css` — styles
