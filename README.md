@@ -13,5 +13,6 @@ Static site for https://kingpres.com, served by GitHub Pages from the `main` bra
 - `favicon.svg` — browser tab icon made from the mark
 - `404.html` — page-not-found page
 - `CNAME` — custom domain for GitHub Pages
+- `robots.txt`, `sitemap.xml` — for search engines; add any new page to `sitemap.xml`
 
 To post a bulletin, upload the PDF as `bulletin/current.pdf` (replacing the previous one).
