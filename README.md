@@ -15,6 +15,7 @@ Static site for https://kingpres.com, served by GitHub Pages from the `main` bra
   - `kpc-icon-navy.svg`, `kpc-icon-cream.svg` — the crowned K over North Carolina, transparent
   - `kpc-icon-on-navy.svg`, `kpc-icon-on-white.svg` — the same on a square tile
   - `kpc-app-icon.svg` — the crowned K alone, for app and browser icons
+  - `kpc-crown.svg` — the crown from the logo, used as a small ornament (coloured with a CSS mask)
 - `favicon.svg`, `apple-touch-icon.png` — browser tab and phone home-screen icon (the crowned K)
 - `assets/prc-*.svg` — the earlier PRC mark, no longer used on the pages
 - `404.html` — page-not-found page
