@@ -1133,3 +1133,49 @@ body > header, body > footer { flex: none; }
   .welcome-lead { font-size: 23px; }
   .distinctive { padding: 24px 20px; }
 }
+
+/* =====================================================================
+   Caslon type, fewer spaced capitals, no background watermark
+   ===================================================================== */
+
+body { font-family: 'Libre Caslon Text', 'Big Caslon', 'Adobe Caslon Pro', Georgia, serif; font-size: 18px; line-height: 1.7; }
+
+h1, h2, h3,
+.hero-fact-value, .welcome-lead, .place-time span:last-child,
+.visit-fact-big, .distinctive-num, .leader-mark, .footer-name {
+  font-family: 'Libre Caslon Display', 'Big Caslon', 'Libre Caslon Text', Georgia, serif;
+  font-weight: 400;
+}
+.section-head h2, .page-hero h1, .place-text h2 { letter-spacing: 0.005em; }
+.card h3, .distinctive h3, .leader h3, .expect h3 { font-weight: 400; font-size: 30px; }
+.hero-fact-value { font-size: 25px; }
+.welcome-lead { font-size: 30px; line-height: 1.4; }
+
+/* Small labels: gold italic instead of spaced capitals */
+.caps,
+.hero-fact-label, .card-more, .leader-role, .visit-fact h3,
+.place-time span:first-child, .verse-ref {
+  font-family: 'Libre Caslon Text', Georgia, serif;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.caps { font-size: 18px; }
+.hero-fact-label { font-size: 15px; }
+.card-more, .leader-role, .place-time span:first-child { font-size: 16px; }
+.visit-fact h3 { font-size: 16px; color: var(--accent); }
+.verse-ref { font-size: 15px; }
+.hero-ref { font-style: italic; text-transform: none; letter-spacing: 0.02em; font-size: 16px; }
+
+/* Menu and buttons in plain small caps */
+.site-nav a, .btn, .footer-nav a {
+  font-family: 'Libre Caslon Text', Georgia, serif;
+  text-transform: none;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  font-size: 17px;
+}
+.btn { font-size: 17px; padding: 12px 26px; }
+
+/* No crowned-K watermark behind the banners */
+.hero::before, .page-hero::before { content: none; }

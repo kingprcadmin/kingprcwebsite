@@ -8,7 +8,7 @@ Static site for https://kingpres.com, served by GitHub Pages from the `main` bra
 - `sermons.html` — SermonAudio sermon browser
 - `visit.html` — Plan a Visit: times, address, contact, building photo and map
 - `bulletin.html` — weekly bulletin; shows `bulletin/current.pdf` when that file exists
-- `assets/site.css` — styles. Colours match the logo: midnight navy `#0a1a33`, gold `#c79d36` (`#d8b04a` on navy), cream `#f6f1e4`. All text is set in Charis SIL, the web version of Charter, the logo's typeface.
+- `assets/site.css` — styles. Colours match the logo: midnight navy `#0a1a33`, gold `#c79d36` (`#d8b04a` on navy), cream `#f6f1e4`. Text is set in Libre Caslon (Display for headings, Text for body).
 - `assets/logo/` — the church logo:
   - `kpc-wordmark-navy.svg`, `kpc-wordmark-cream.svg` — the KING wordmark with transparent backgrounds, for light and dark backgrounds
   - `kpc-wordmark-on-white.svg`, `kpc-wordmark-on-navy.svg` — the same with a white or navy background
