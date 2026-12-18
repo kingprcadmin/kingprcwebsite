@@ -2,10 +2,11 @@
 
 Static site for https://kingpres.com, served by GitHub Pages from the `main` branch.
 
-- `index.html` — home page (welcome, links to each page, Plan a Visit)
+- `index.html` — home page (welcome and links to each page)
 - `about.html` — Beliefs and Distinctives
 - `leadership.html` — moderator and elders
 - `sermons.html` — SermonAudio sermon browser
+- `visit.html` — Plan a Visit: times, address, contact, building photo and map
 - `bulletin.html` — weekly bulletin; shows `bulletin/current.pdf` when that file exists
 - `assets/site.css` — styles. Colours match the logo: midnight navy `#0a1a33`, gold `#c79d36` (`#d8b04a` on navy), cream `#f6f1e4`. All text is set in Charis SIL, the web version of Charter, the logo's typeface.
 - `assets/logo/` — the church logo:
