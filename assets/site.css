@@ -293,8 +293,8 @@ h1, h2, h3, p { margin: 0; }
 /* Sermons */
 
 .sermon-frame {
-  background: var(--navy);
-  padding: 16px;
+  background: none;
+  padding: 0;
 }
 .sermon-frame iframe {
   display: block;
@@ -438,7 +438,6 @@ h1, h2, h3, p { margin: 0; }
   .welcome { padding: 56px 20px 48px; }
   .welcome-lead { font-size: 22px; }
   .section { padding-top: 56px; padding-bottom: 56px; gap: 32px; }
-  .sermon-frame { padding: 8px; }
   .map iframe { height: 280px; }
 }
 
@@ -839,3 +838,12 @@ h1, h2, h3, p { margin: 0; }
   .page-hero-inner { padding: 28px 20px 26px; }
   .page-hero-logo img { margin-bottom: 10px; }
 }
+
+/* Contact and building photo */
+a.visit-fact-big { padding: 0; text-decoration: none; color: var(--navy); }
+a.visit-fact-big:hover { color: var(--accent); }
+.building { margin: 4px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.building img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.building figcaption { font-size: 15px; color: var(--muted); font-style: italic; }
+.site-footer .footer-soft a { color: var(--soft); padding: 4px 0; text-decoration: none; }
+.site-footer .footer-soft a:hover { color: var(--gold); text-decoration: underline; }
