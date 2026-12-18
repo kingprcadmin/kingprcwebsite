@@ -8,7 +8,7 @@ Static site for https://kingpres.com, served by GitHub Pages from the `main` bra
 - `sermons.html` — SermonAudio sermon browser
 - `visit.html` — Plan a Visit: times, address, contact, building photo and map
 - `bulletin.html` — weekly bulletin; shows `bulletin/current.pdf` when that file exists
-- `assets/site.css` — styles. Colours match the logo: midnight navy `#0a1a33`, gold `#c79d36` (`#d8b04a` on navy), cream `#f6f1e4`. Text is set in Libre Caslon (Display for headings, Text for body).
+- `assets/site.css` — styles. Colours: midnight navy `#0a1a33`, gold `#c79d36` (`#d8b04a` on navy), oxblood `#6e1f26` (labels, links and card tops on light pages), cream `#f6f1e4`. Type matches the Rhode Island site: Cinzel for small capitals (labels, menu, buttons), Cormorant Garamond for headings, Source Sans 3 for body text.
 - `assets/logo/` — the church logo:
   - `kpc-wordmark-navy.svg`, `kpc-wordmark-cream.svg` — the KING wordmark with transparent backgrounds, for light and dark backgrounds
   - `kpc-wordmark-on-white.svg`, `kpc-wordmark-on-navy.svg` — the same with a white or navy background
