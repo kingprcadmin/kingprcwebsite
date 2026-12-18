@@ -815,3 +815,27 @@ h1, h2, h3, p { margin: 0; }
   .site-nav a[aria-current="page"] { box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { .nav-toggle span { transition: none; } }
+
+/* Compact banners: the wordmark leads every page */
+.hero-inner { padding: 52px 24px 48px; gap: 16px; }
+.hero-logo img { width: min(420px, 82vw); }
+.hero-verse { font-size: 20px; max-width: 620px; }
+.hero-facts { margin-top: 6px; padding: 14px 28px; gap: 8px 40px; }
+.hero-fact-label { font-size: 12px; }
+.hero-fact-value { font-size: 21px; }
+.hero-actions { margin-top: 4px; }
+.hero .btn { padding: 12px 24px; }
+
+.page-hero-inner { padding: 36px 24px 34px; gap: 10px; }
+.page-hero-logo img { display: block; width: min(320px, 74vw); height: auto; margin-bottom: 14px; }
+.page-hero h1 { font-size: clamp(28px, 4vw, 38px); }
+.page-hero-lead { font-size: 18px; }
+
+@media (max-width: 640px) {
+  .hero-inner { padding: 36px 20px 36px; gap: 14px; }
+  .hero-verse { font-size: 18px; }
+  .hero-facts { padding: 12px 18px; gap: 8px 24px; }
+  .hero-fact-value { font-size: 19px; }
+  .page-hero-inner { padding: 28px 20px 26px; }
+  .page-hero-logo img { margin-bottom: 10px; }
+}
