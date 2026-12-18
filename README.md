@@ -3,7 +3,7 @@
 Static site for https://kingpres.com, served by GitHub Pages from the `main` branch.
 
 - `index.html` — home page (welcome and links to each page)
-- `about.html` — Beliefs and Distinctives
+- `about.html` — Beliefs and Commitments
 - `leadership.html` — moderator and elders
 - `sermons.html` — SermonAudio sermon browser
 - `visit.html` — Plan a Visit: times, address, contact, building photo and map
