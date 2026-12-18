@@ -16,7 +16,7 @@ Static site for https://kingpres.com, served by GitHub Pages from the `main` bra
   - `kpc-icon-on-navy.svg`, `kpc-icon-on-white.svg` — the same on a square tile
   - `kpc-app-icon.svg` — the crowned K alone, for app and browser icons
 - `favicon.svg`, `apple-touch-icon.png` — browser tab and phone home-screen icon (the crowned K)
-- `assets/prc-mark-light.svg` — the PRC mark, shown faintly behind the navy banners; `prc-mark.svg` and `prc-logo.svg` are not used on the pages
+- `assets/prc-*.svg` — the earlier PRC mark, no longer used on the pages
 - `404.html` — page-not-found page
 - `CNAME` — custom domain for GitHub Pages
 - `robots.txt`, `sitemap.xml` — for search engines; add any new page to `sitemap.xml`
