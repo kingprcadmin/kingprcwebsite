@@ -847,3 +847,8 @@ a.visit-fact-big:hover { color: var(--accent); }
 .building figcaption { font-size: 15px; color: var(--muted); font-style: italic; }
 .site-footer .footer-soft a { color: var(--soft); padding: 4px 0; text-decoration: none; }
 .site-footer .footer-soft a:hover { color: var(--gold); text-decoration: underline; }
+
+/* Keep the footer at the bottom of the screen on short pages */
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; }
+body > header, body > footer { flex: none; }
