@@ -1110,3 +1110,12 @@ a:hover { color: var(--oxblood-dark); }
   .visit-top { gap: 22px; }
   .visit-top .visit-fact { border: 0; padding: 0; }
 }
+
+/* Sermon player: light SermonAudio theme, framed like the cards */
+.sermon-frame {
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--oxblood);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
