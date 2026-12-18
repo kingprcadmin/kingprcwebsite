@@ -1,18 +1,19 @@
 /* King Presbyterian Reformed Church — site styles */
 
 :root {
-  --navy: #17243A;
-  --navy-line: #5B6884;
-  --cream: #F6F1E6;
-  --paper: #FBF8F1;
-  --rule: #D8CFBB;
-  --ink: #1E2430;
-  --muted: #5A5F6B;
-  --gold: #D9C89A;
-  --gold-rule: #B9A77A;
-  --soft: #C9C3B4;
-  --accent: #7B2030;
-  --accent-dark: #4F1420;
+  /* logo colours: midnight navy, rich gold, cream */
+  --navy: #0a1a33;
+  --navy-line: #34445f;
+  --cream: #f6f1e4;
+  --paper: #fbf8f0;
+  --rule: #dccfb2;
+  --ink: #18202e;
+  --muted: #565c68;
+  --gold: #d8b04a;        /* gold on navy */
+  --gold-rule: #c79d36;   /* the logo's gold: rules and lines */
+  --soft: #c6c2b6;
+  --accent: #7d5b12;      /* deep gold for text on light backgrounds */
+  --accent-dark: #5a410b;
 }
 
 * { box-sizing: border-box; }
@@ -23,8 +24,8 @@ body {
   margin: 0;
   background: var(--cream);
   color: var(--ink);
-  font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
-  font-size: 20px;
+  font-family: 'Charis SIL', Charter, 'Bitstream Charter', Georgia, serif;   /* Charis SIL is Charter, the logo's typeface */
+  font-size: 18px;
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
 }
@@ -89,7 +90,7 @@ h1, h2, h3, p { margin: 0; }
 .brand:hover { color: var(--navy); }
 .brand-name {
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
 .brand-place {
@@ -131,7 +132,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .hero .caps { color: var(--gold); }
 .hero h1 {
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(38px, 6vw, 66px);
   line-height: 1.1;
 }
@@ -203,7 +204,7 @@ h1, h2, h3, p { margin: 0; }
   color: var(--cream);
 }
 .btn-outline:hover {
-  background: rgba(246, 241, 230, 0.12);
+  background: rgba(246, 241, 228, 0.12);
   color: var(--cream);
 }
 .btn-navy {
@@ -211,7 +212,7 @@ h1, h2, h3, p { margin: 0; }
   color: var(--cream);
 }
 .btn-navy:hover {
-  background: #22324F;
+  background: #16294a;
   color: var(--cream);
 }
 
@@ -257,7 +258,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .section-head .caps { color: var(--accent); }
 .section-head h2 {
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(32px, 5vw, 42px);
   line-height: 1.15;
   color: var(--navy);
@@ -284,7 +285,7 @@ h1, h2, h3, p { margin: 0; }
   border-top: 2px solid var(--navy);
 }
 .belief h3 {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 26px;
   color: var(--navy);
 }
@@ -328,7 +329,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .visit-fact h3 {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--muted);
@@ -354,7 +355,7 @@ h1, h2, h3, p { margin: 0; }
   gap: 8px;
 }
 .expect h3 {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 26px;
   color: var(--navy);
 }
@@ -391,7 +392,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .footer-name {
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .footer-soft { color: var(--soft); }
 .site-footer a {
@@ -414,7 +415,7 @@ h1, h2, h3, p { margin: 0; }
   gap: 20px;
 }
 .message h1 {
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(34px, 5vw, 48px);
   color: var(--navy);
 }
@@ -422,7 +423,7 @@ h1, h2, h3, p { margin: 0; }
 /* Small screens */
 
 @media (max-width: 640px) {
-  body { font-size: 19px; }
+  body { font-size: 17.5px; }
   .site-header .wrap {
     flex-direction: column;
     align-items: flex-start;
@@ -474,7 +475,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .page-hero .caps { color: var(--gold); }
 .page-hero h1 {
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(34px, 5vw, 54px);
   line-height: 1.12;
 }
@@ -518,7 +519,7 @@ h1, h2, h3, p { margin: 0; }
   border-top-color: var(--accent);
 }
 .card h3 {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 26px;
   color: var(--navy);
 }
@@ -563,7 +564,7 @@ h1, h2, h3, p { margin: 0; }
   gap: 14px;
 }
 .distinctive h3 {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 30px;
   line-height: 1.2;
   color: var(--navy);
@@ -598,7 +599,7 @@ h1, h2, h3, p { margin: 0; }
 .trio-item h4 {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--navy);
@@ -637,7 +638,7 @@ h1, h2, h3, p { margin: 0; }
   margin-bottom: 10px;
 }
 .leader h3 {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 26px;
   line-height: 1.2;
   color: var(--navy);
@@ -709,7 +710,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .brand-mark {
   flex: none;
-  width: 50px;
+  width: 78px;
   height: auto;
 }
 .brand-text {
@@ -730,29 +731,37 @@ h1, h2, h3, p { margin: 0; }
   background: var(--gold-rule);
 }
 .mark-rule img {
-  width: 60px;
+  width: 104px;
   height: auto;
 }
 .page-hero .mark-rule span { width: 64px; }
-.page-hero .mark-rule img { width: 42px; }
+.page-hero .mark-rule img { width: 84px; }
+
+.hero-logo { margin: 0; line-height: 0; }
+.hero-logo img {
+  display: block;
+  width: min(560px, 86vw);
+  height: auto;
+}
 
 .footer-brand {
   display: flex;
   align-items: flex-start;
   gap: 20px;
 }
-.footer-brand img {
+.footer-brand { align-items: center; gap: 28px; }
+.footer-brand .footer-logo {
   flex: none;
-  width: 58px;
+  width: 243px;
   height: auto;
-  margin-top: 4px;
+  margin: 0;
 }
 
 @media (max-width: 640px) {
   .brand { gap: 12px; }
-  .brand-mark { width: 44px; }
+  .brand-mark { width: 62px; }
   .mark-rule span { width: 64px; }
-  .mark-rule img { width: 52px; }
-  .footer-brand { gap: 16px; }
-  .footer-brand img { width: 48px; }
+  .mark-rule img { width: 84px; }
+  .footer-brand { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .footer-brand .footer-logo { width: 210px; }
 }
