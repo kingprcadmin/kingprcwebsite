@@ -1102,3 +1102,11 @@ a:hover { color: var(--oxblood-dark); }
   .visit-top .visit-fact { border-left: 0; border-top: 1px solid var(--rule); padding: 16px 20px; }
   .visit-top .visit-fact:first-child { border-top: 0; }
 }
+
+/* Plan a Visit details: no box, just three plain columns */
+.visit-top { border: 0; background: none; gap: 32px; }
+.visit-top .visit-fact { border: 0; padding: 0; }
+@media (max-width: 860px) {
+  .visit-top { gap: 22px; }
+  .visit-top .visit-fact { border: 0; padding: 0; }
+}
