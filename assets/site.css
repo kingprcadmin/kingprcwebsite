@@ -1069,3 +1069,36 @@ a:hover { color: var(--oxblood-dark); }
   .visit-pair { grid-template-columns: 1fr; gap: 36px; }
   .visit-photo img { aspect-ratio: 16 / 10; height: auto; min-height: 0; }
 }
+
+/* Plan a Visit, tighter: details in one framed strip close under the banner */
+#visit .section { padding-top: 36px; padding-bottom: 56px; gap: 28px; }
+.visit-top {
+  gap: 0;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--oxblood);
+  background: var(--paper);
+}
+.visit-top .visit-fact {
+  gap: 2px;
+  padding: 20px 24px;
+  border-left: 1px solid var(--rule);
+}
+.visit-top .visit-fact:first-child { border-left: 0; }
+.visit-top .visit-fact h3 {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--oxblood);
+  margin-bottom: 4px;
+}
+.visit-top .visit-fact-big { font-family: var(--heading); font-weight: 600; font-size: 26px; line-height: 1.2; font-variant-numeric: lining-nums; }
+.visit-top .visit-fact a { padding: 2px 0; }
+.visit-expect { margin: 0 auto; }
+.visit-expect h3 { margin-bottom: 6px; }
+.visit-pair { gap: 28px; }
+.visit-photo img, .visit-pair .map, .visit-pair .map iframe { min-height: 300px; }
+@media (max-width: 860px) {
+  .visit-top .visit-fact { border-left: 0; border-top: 1px solid var(--rule); padding: 16px 20px; }
+  .visit-top .visit-fact:first-child { border-top: 0; }
+}
