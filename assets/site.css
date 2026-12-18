@@ -1043,3 +1043,6 @@ a:hover { color: var(--oxblood-dark); }
   margin: 0 0 0 -32px;
   background: var(--gold-rule);
 }
+
+/* No crown on the footer line */
+.site-footer::before { content: none; }
