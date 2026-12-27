@@ -665,7 +665,7 @@
         pn.style.setProperty('--fit', String(fit));
       }
       /* An order of worship with the page to itself is set a little larger when there is room. */
-      if (fit === 1 && pn.classList.contains('p-order') && !pn.querySelector('.notes')) {
+      if (fit === 1 && pn.classList.contains('p-order') && !pn.querySelector('.notes') && inner.lastElementChild) {
         while (fit < 1.15) {
           var up = Math.round((fit + 0.03) * 100) / 100;
           pn.style.setProperty('--fit', String(up));
@@ -842,6 +842,7 @@
       return ask('Open ' + longDate(w.date) + '?', '<p>The bulletin you are working on now is kept under Saved weeks first.</p>', 'Open it', function () {
         archiveCurrent();
         state.date = w.date; state.services = cleanServices(clone(w.services), freshState().services); state.announcements = w.announcements || '';
+        state.archive = state.archive.filter(function (x) { return x.date !== w.date; });
         ui.otherFor = null; changed(true); toast('Opened ' + longDate(w.date) + '.');
       });
     }
