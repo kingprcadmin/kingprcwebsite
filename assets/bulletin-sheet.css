@@ -64,6 +64,7 @@
 .cv-day { font-size: 0.72em; letter-spacing: 0.22em; }
 .cv-date { font-size: 1.95em; font-weight: 600; line-height: 1.1; margin-top: 0.05in; color: var(--k-head); }
 .cv-foot { margin-top: auto; border-top: 0.6pt solid var(--k-rule); padding-top: 0.17in; font-size: 1em; line-height: 1.28; max-width: 4.1in; }
+.cv-foot p { text-wrap: balance; }
 .cv-foot .q { font-style: italic; }
 .cv-foot .r { display: block; margin-top: 0.04in; white-space: nowrap; }
 .cv-foot p + p { margin-top: 0.1in; }
