@@ -52,8 +52,8 @@
     call: { label: 'Call to Worship', type: 'text', hint: 'Scripture (optional), for example Psalm 95:1\u20133', weekly: true },
     prayer: { label: 'Prayer', type: 'text', stand: true, hint: 'Detail (optional)' },
     psalm: { label: 'Psalm', type: 'psalm' },
-    ot: { label: 'Old Testament Reading', type: 'text', hint: 'For example Isaiah 1', weekly: true },
-    nt: { label: 'New Testament Reading', type: 'text', hint: 'For example John 3', weekly: true },
+    ot: { label: 'OT Reading', type: 'text', hint: 'For example Isaiah 1', weekly: true },
+    nt: { label: 'NT Reading', type: 'text', hint: 'For example John 3', weekly: true },
     reading: { label: 'Scripture Reading', type: 'text', hint: 'Book and chapter', weekly: true },
     sermon: { label: 'Sermon', type: 'sermon' },
     baptism: { label: 'Baptism', type: 'text', hint: 'Detail (optional)', weekly: true },
@@ -62,7 +62,7 @@
     other: { label: '', type: 'text', hint: 'Detail (optional)' }
   };
   var ADD_MENU = [
-    ['psalm', 'Psalm'], ['reading', 'Scripture Reading'], ['ot', 'Old Testament Reading'], ['nt', 'New Testament Reading'],
+    ['psalm', 'Psalm'], ['reading', 'Scripture Reading'], ['ot', 'OT Reading'], ['nt', 'NT Reading'],
     ['prayer', 'Prayer'], ['sermon', 'Sermon'], ['call', 'Call to Worship'], ['benediction', 'Benediction'],
     ['baptism', 'Baptism'], ['supper', 'The Lord\u2019s Supper'], ['other', 'Something else (name it yourself)']
   ];
@@ -125,6 +125,8 @@
     return arr.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
       var it = newItem(str(x.kind, 'other'));
       ['label', 'detail', 'ps', 'tune', 'title', 'text', 'preacher', 'outline'].forEach(function (k) { it[k] = str(x[k], it[k]); });
+      if (it.kind === 'ot' && it.label === 'Old Testament Reading') it.label = 'OT Reading';
+      if (it.kind === 'nt' && it.label === 'New Testament Reading') it.label = 'NT Reading';
       it.stand = !!x.stand;
       if (!PS[it.ps]) it.ps = '';
       var n = it.ps ? PS[it.ps].f.length : 0;

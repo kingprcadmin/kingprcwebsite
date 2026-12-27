@@ -362,8 +362,8 @@ body.is-dragging { -webkit-user-select: none; user-select: none; cursor: grabbin
 
 /* Order of worship */
 .ow { list-style: none; margin: 0; padding: 0; border-top: 0.9pt solid var(--k-rule); border-bottom: 0.9pt solid var(--k-rule); flex: none; }
-.ow-row { display: grid; grid-template-columns: 1.32in minmax(0, 1fr); column-gap: 0.12in; padding: 0.53em 0 0.5em; border-top: 0.5pt solid var(--k-hair); align-items: baseline; }
-.ow-row:first-child { border-top: 0; }
+.ow { padding: 0.25em 0; }
+.ow-row { display: grid; grid-template-columns: 1.32in minmax(0, 1fr); column-gap: 0.12in; padding: 0.56em 0 0.54em; align-items: baseline; }
 .ow-l { font-family: var(--display); font-weight: 500; font-size: 0.64em; letter-spacing: 0.1em; line-height: 1.35; color: var(--k-head); }
 .ow-l .ast { font-family: var(--heading); font-size: 1.6em; line-height: 0; letter-spacing: 0; margin-left: 0.08em; }
 .ow-b { min-width: 0; }
