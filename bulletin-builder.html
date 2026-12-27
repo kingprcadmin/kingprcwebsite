@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulletin Builder | King Presbyterian Reformed Church</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#3d2a38">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="assets/bulletin-builder.css?v=20261227a">
+</head>
+<body>
+
+<header class="bar">
+  <a class="bar-home" href="index.html" aria-label="King Presbyterian Reformed Church, home">
+    <img src="assets/logo/kpc-icon-cream.svg" alt="" width="62" height="38">
+  </a>
+  <div class="bar-title">
+    <strong>Bulletin builder</strong>
+    <span id="bar-date"></span>
+  </div>
+  <div class="bar-actions">
+    <button type="button" class="btn btn-quiet" data-act="next-week"><span class="wide">Start </span><span class="nw">next week</span></button>
+    <button type="button" class="btn btn-gold" data-act="print">Print<span class="wide"> or save PDF</span></button>
+  </div>
+</header>
+
+<div class="tabs" role="tablist" aria-label="View">
+  <button type="button" role="tab" id="tab-edit" data-tab="edit" aria-selected="true">Edit</button>
+  <button type="button" role="tab" id="tab-preview" data-tab="preview" aria-selected="false">Preview</button>
+</div>
+
+<main class="work" id="work" data-tab="edit">
+  <div class="editor" id="editor" aria-label="Bulletin details"></div>
+  <div class="desk" id="desk" aria-label="Bulletin preview">
+    <p class="fit-warn" id="fit-warn" hidden></p>
+    <div id="sheets" class="sheets"></div>
+  </div>
+</main>
+
+<dialog id="dlg" class="dlg">
+  <form method="dialog" id="dlg-form">
+    <h2 id="dlg-title"></h2>
+    <div id="dlg-body"></div>
+    <div class="dlg-actions">
+      <button type="submit" value="cancel" class="btn btn-line" id="dlg-cancel">Cancel</button>
+      <button type="submit" value="ok" class="btn btn-solid" id="dlg-ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="import-file" accept="application/json,.json" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript><p style="padding:24px">The bulletin builder needs JavaScript turned on.</p></noscript>
+
+<script src="assets/psalter-data.js?v=20261227a"></script>
+<script src="assets/bulletin-builder.js?v=20261227a"></script>
+</body>
+</html>

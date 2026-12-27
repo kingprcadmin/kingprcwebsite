@@ -1,0 +1,1001 @@
+/* King Presbyterian Reformed Church: bulletin builder.
+   Everything is kept in this browser (localStorage). Nothing is sent anywhere.
+   Psalm, verse and tune lists come from psalter-data.js (window.PSALTER). */
+(function () {
+  'use strict';
+
+  var DATA = window.PSALTER || { psalms: [], tunes: {}, rec: {} };
+  var PS = {};
+  var VERSIONS = {};
+  DATA.psalms.forEach(function (p) { PS[p.k] = p; VERSIONS[p.n] = (VERSIONS[p.n] || 0) + 1; });
+
+  var KEY = 'kingprc.bulletin.v1';
+  var TRIAL = !!document.querySelector('meta[name="bulletin-trial"]');
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var uid = function () { return 'i' + Math.random().toString(36).slice(2, 9); };
+  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+
+  /* ---------- Dates ---------- */
+
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var ORD = ['', '1st', '2nd', '3rd', '4th', '5th'];
+
+  function parseDate(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function isoDate(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function longDate(s) { var d = parseDate(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : ''; }
+  function shortDate(s) { var d = parseDate(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() : ''; }
+  function addDays(s, n) { var d = parseDate(s) || new Date(); d.setDate(d.getDate() + n); return isoDate(d); }
+  function weekOfMonth(s) { var d = parseDate(s); return d ? Math.ceil(d.getDate() / 7) : 0; }
+  function upcomingLordsDay() {
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
+    return isoDate(d);
+  }
+
+  /* ---------- Parts of the service ---------- */
+
+  var PRESETS = {
+    call: { label: 'Call to Worship', type: 'text', hint: 'Scripture (optional), for example Psalm 95:1\u20133', weekly: true },
+    prayer: { label: 'Prayer', type: 'text', stand: true, hint: 'Detail (optional)' },
+    psalm: { label: 'Psalm', type: 'psalm' },
+    ot: { label: 'Old Testament Reading', type: 'text', hint: 'For example Isaiah 1', weekly: true },
+    nt: { label: 'New Testament Reading', type: 'text', hint: 'For example John 3', weekly: true },
+    reading: { label: 'Scripture Reading', type: 'text', hint: 'Book and chapter', weekly: true },
+    sermon: { label: 'Sermon', type: 'sermon' },
+    baptism: { label: 'Baptism', type: 'text', hint: 'Detail (optional)', weekly: true },
+    supper: { label: 'The Lord\u2019s Supper', type: 'text', hint: 'Detail (optional)' },
+    benediction: { label: 'Benediction', type: 'text', hint: 'Detail (optional)' },
+    other: { label: '', type: 'text', hint: 'Detail (optional)' }
+  };
+  var ADD_MENU = [
+    ['psalm', 'Psalm'], ['reading', 'Scripture Reading'], ['ot', 'Old Testament Reading'], ['nt', 'New Testament Reading'],
+    ['prayer', 'Prayer'], ['sermon', 'Sermon'], ['call', 'Call to Worship'], ['benediction', 'Benediction'],
+    ['baptism', 'Baptism'], ['supper', 'The Lord\u2019s Supper'], ['other', 'Something else (name it yourself)']
+  ];
+  var STANDARD = ['call', 'prayer', 'psalm', 'ot', 'psalm', 'nt', 'prayer', 'sermon', 'psalm', 'prayer', 'benediction'];
+
+  function newItem(kind, extra) {
+    var p = PRESETS[kind] || PRESETS.other;
+    var it = {
+      id: uid(), kind: PRESETS[kind] ? kind : 'other', type: p.type, label: p.label, stand: !!p.stand,
+      detail: '', ps: '', from: 0, to: 0, tune: '', title: '', text: '', preacher: '', outline: ''
+    };
+    if (extra) Object.keys(extra).forEach(function (k) { if (k in it && k !== 'id' && k !== 'type') it[k] = extra[k]; });
+    return it;
+  }
+  function standardOrder() { return STANDARD.map(function (k) { return newItem(k); }); }
+
+  function freshState() {
+    return {
+      v: 1,
+      date: upcomingLordsDay(),
+      layout: 'booklet',
+      ink: 'black',
+      rotate: IOS,
+      firstLines: true,
+      services: [
+        { on: true, title: 'Morning Worship', time: '11:00 AM', items: standardOrder() },
+        { on: false, title: 'Evening Worship', time: '', items: standardOrder() }
+      ],
+      notes: { on: true, title: 'Sermon Notes', style: 'lined' },
+      announcements: '',
+      church: {
+        place: 'King, North Carolina',
+        verse: '\u2026to the praise of the glory of His grace\u2026',
+        verseRef: 'Ephesians 1:6',
+        prepVerse: 'God is greatly to be feared in the assembly of the saints, and to be had in reverence of all them that are about him.',
+        prepRef: 'Psalm 89:7',
+        prepNote: 'Having prepared your hearts in a reverent manner, please be seated in a timely fashion, and do all in your power to cause no distraction, directing all your attention exclusively to the worship of God.',
+        session: [
+          { name: 'Pastor Mike Ericson', role: 'Session Moderator', phone: '', email: '' },
+          { name: 'Stephen J. Stam', role: 'Ruling Elder, Clerk of Session', phone: '', email: '' },
+          { name: 'Jeff George', role: 'Ruling Elder', phone: '(336) 577-4661', email: 'jgeorge@providenceindustrial.com' },
+          { name: 'Vince Gebhart', role: 'Ruling Elder', phone: '', email: '' }
+        ],
+        every: 'Every Lord\u2019s Day',
+        afternoon: { on: true, label: 'Lord\u2019s Day afternoons', time: '1:30 PM', weeks: ['Christian Ed. Class', 'Prayer Meeting', 'Christian Ed. Class', 'Psalm Sing', ''] },
+        locName: 'Mountain View Community Center',
+        address: '2473 Slate Road, King, NC 27021',
+        phone: '(336) 577-4661',
+        web: 'kingpres.com'
+      },
+      customTunes: [],
+      archive: []
+    };
+  }
+
+  /* Bring saved or imported data up to the current shape, ignoring anything unexpected. */
+  function str(v, d) { return typeof v === 'string' ? v : d; }
+  function cleanItems(arr) {
+    if (!Array.isArray(arr)) return standardOrder();
+    return arr.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+      var it = newItem(str(x.kind, 'other'));
+      ['label', 'detail', 'ps', 'tune', 'title', 'text', 'preacher', 'outline'].forEach(function (k) { it[k] = str(x[k], it[k]); });
+      it.stand = !!x.stand;
+      if (!PS[it.ps]) it.ps = '';
+      var n = it.ps ? PS[it.ps].f.length : 0;
+      it.from = n ? Math.min(Math.max(parseInt(x.from, 10) || 1, 1), n) : 0;
+      it.to = n ? Math.min(Math.max(parseInt(x.to, 10) || n, it.from), n) : 0;
+      it.id = str(x.id, it.id);
+      return it;
+    });
+  }
+  function cleanServices(arr, base) {
+    return base.map(function (b, i) {
+      var s = (Array.isArray(arr) && arr[i] && typeof arr[i] === 'object') ? arr[i] : {};
+      return { on: i === 0 ? true : !!s.on, title: str(s.title, b.title), time: str(s.time, b.time), items: s.items ? cleanItems(s.items) : b.items };
+    });
+  }
+  function normalize(raw) {
+    var f = freshState();
+    if (!raw || typeof raw !== 'object') return f;
+    var s = f;
+    s.date = parseDate(raw.date) ? raw.date : f.date;
+    s.layout = raw.layout === 'pages' ? 'pages' : 'booklet';
+    s.ink = raw.ink === 'color' ? 'color' : 'black';
+    s.rotate = typeof raw.rotate === 'boolean' ? raw.rotate : f.rotate;
+    s.firstLines = raw.firstLines !== false;
+    s.services = cleanServices(raw.services, f.services);
+    if (raw.notes && typeof raw.notes === 'object') {
+      s.notes = { on: raw.notes.on !== false, title: str(raw.notes.title, f.notes.title), style: raw.notes.style === 'blank' ? 'blank' : 'lined' };
+    }
+    s.announcements = str(raw.announcements, '');
+    var c = raw.church && typeof raw.church === 'object' ? raw.church : {};
+    ['place', 'verse', 'verseRef', 'prepVerse', 'prepRef', 'prepNote', 'every', 'locName', 'address', 'phone', 'web'].forEach(function (k) {
+      s.church[k] = str(c[k], f.church[k]);
+    });
+    if (Array.isArray(c.session)) {
+      s.church.session = c.session.filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
+        return { name: str(e.name, ''), role: str(e.role, ''), phone: str(e.phone, ''), email: str(e.email, '') };
+      });
+    }
+    if (c.afternoon && typeof c.afternoon === 'object') {
+      var a = c.afternoon;
+      s.church.afternoon = {
+        on: a.on !== false, label: str(a.label, f.church.afternoon.label), time: str(a.time, f.church.afternoon.time),
+        weeks: [0, 1, 2, 3, 4].map(function (i) { return Array.isArray(a.weeks) ? str(a.weeks[i], '') : f.church.afternoon.weeks[i]; })
+      };
+    }
+    if (Array.isArray(raw.customTunes)) {
+      s.customTunes = raw.customTunes.map(function (t) {
+        return typeof t === 'string' ? { n: t.trim(), m: '' } : { n: str(t && t.n, '').trim(), m: str(t && t.m, '') };
+      }).filter(function (t) { return t.n; }).slice(0, 300);
+    }
+    if (Array.isArray(raw.archive)) {
+      s.archive = raw.archive.filter(function (w) { return w && parseDate(w.date); }).map(function (w) {
+        return { date: w.date, services: cleanServices(w.services, f.services), announcements: str(w.announcements, '') };
+      }).slice(0, 120);
+    }
+    return s;
+  }
+
+  /* ---------- State ---------- */
+
+  var state;
+  var ui = { open: { church: false, print: false, saved: false }, otherFor: null };
+  var storageOK = true;
+
+  function load() {
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { storageOK = false; }
+    if (raw) return normalize(raw);
+    var s = freshState();
+    var seed = window.BULLETIN_SEED;   // only present in the trial copy: last week's bulletin, to try things with
+    if (seed && typeof seed === 'object') {
+      if (parseDate(seed.date)) s.date = seed.date;
+      if (Array.isArray(seed.items)) s.services[0].items = seed.items.map(function (x) { return newItem(x.kind, x); });
+      s = normalize(s);
+    }
+    return s;
+  }
+  var saveTimer = 0;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); storageOK = true; } catch (e) { storageOK = false; }
+    }, 250);
+  }
+  function setPath(path, value) {
+    var parts = path.split('.');
+    var o = state;
+    for (var i = 0; i < parts.length - 1; i++) { o = o[parts[i]]; if (o == null) return; }
+    o[parts[parts.length - 1]] = value;
+  }
+  function getPath(path) {
+    return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, state);
+  }
+
+  /* ---------- Psalms and tunes ---------- */
+
+  function psalmLabel(p) {
+    var s = 'Psalm ' + p.n;
+    if (p.v) s += ', ' + p.v;
+    if (p.v || p.m !== 'CM') s += ' (' + p.ml + ')';
+    return s;
+  }
+  function psalmRef(it) {
+    var p = PS[it.ps];
+    if (!p) return '';
+    var n = p.f.length, s = 'Psalm ' + p.n;
+    if (!(it.from <= 1 && it.to >= n)) s += ':' + it.from + (it.to > it.from ? '\u2013' + it.to : '');
+    if (p.v) s += ' (' + p.v + ')';
+    return s;
+  }
+  function firstLine(it) {
+    var p = PS[it.ps];
+    if (!p) return '';
+    return (p.f[(it.from || 1) - 1] || '').replace(/[\s,;:.\u2014-]+$/, '');
+  }
+  function psalmOptions(sel) {
+    return DATA.psalms.map(function (p) {
+      return '<option value="' + p.k + '"' + (p.k === sel ? ' selected' : '') + '>' + esc(psalmLabel(p)) + '</option>';
+    }).join('');
+  }
+  function verseOptions(p, lo, sel) {
+    var h = '';
+    for (var v = lo; v <= p.f.length; v++) {
+      h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + v + ' \u00b7 ' + esc(p.f[v - 1]) + '</option>';
+    }
+    return h;
+  }
+  function allPsalmItems(services) {
+    var out = [];
+    (services || []).forEach(function (s) {
+      if (s.on) s.items.forEach(function (it) { if (it.type === 'psalm' && it.ps) out.push(it); });
+    });
+    return out;
+  }
+  function history(key) {
+    var out = [];
+    state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (w) {
+      if (w.date === state.date) return;
+      allPsalmItems(w.services).forEach(function (it) { if (it.ps === key) out.push({ date: w.date, from: it.from, to: it.to, tune: it.tune }); });
+    });
+    return out;
+  }
+  function overlaps(range, from, to) {
+    var m = /^(\d+)-(\d+)$/.exec(range || '');
+    return !m || (+m[1] <= to && +m[2] >= from);
+  }
+  function knownTune(name, fam) {
+    return (DATA.tunes[fam] || []).indexOf(name) !== -1;
+  }
+  /* Tunes typed in by hand, kept with the metre they were added for. */
+  function addedTunes(fam) {
+    return state.customTunes.filter(function (t) { return !t.m || t.m === fam; }).map(function (t) { return t.n; });
+  }
+  function tuneOptions(it, p) {
+    var cur = it.tune, seen = {}, h = '<option value="">Choose a tune\u2026</option>';
+    var opt = function (name, note) {
+      return '<option value="' + esc(name) + '"' + (name === cur && !seen[name] ? ' selected' : '') + '>' + esc(name + (note || '')) + '</option>';
+    };
+    var group = function (label, rows) {
+      if (!rows.length) return;
+      h += '<optgroup label="' + esc(label) + '">';
+      rows.forEach(function (r) { h += opt(r[0], r[1]); seen[r[0]] = true; });
+      h += '</optgroup>';
+    };
+    var used = [];
+    history(it.ps).forEach(function (x) { if (x.tune && used.indexOf(x.tune) === -1) used.push(x.tune); });
+    group('Sung with this psalm before', used.map(function (t) { return [t, '']; }));
+
+    var recs = [], idx = {};
+    (DATA.rec[it.ps] || []).forEach(function (r) {
+      if (!(r[0] in idx)) { idx[r[0]] = recs.length; recs.push({ name: r[0], ranges: [], fits: false }); }
+      var e = recs[idx[r[0]]];
+      if (r[1]) e.ranges.push(r[1].replace('-', '\u2013'));
+      if (overlaps(r[1], it.from, it.to)) e.fits = true;
+    });
+    var label = function (e) { return [e.name, e.ranges.length ? '  (verses ' + e.ranges.join(', ') + ')' : '']; };
+    group('Suggested for these verses', recs.filter(function (e) { return e.fits; }).map(label));
+    group('Suggested for other verses', recs.filter(function (e) { return !e.fits; }).map(label));
+
+    var mine = addedTunes(p.m);
+    if (cur && mine.indexOf(cur) === -1 && !knownTune(cur, p.m) && !(cur in idx) && used.indexOf(cur) === -1) mine.push(cur);
+    group('Tunes you added', mine.map(function (t) { return [t, '']; }));
+    group('All ' + p.ml + ' tunes', (DATA.tunes[p.m] || []).map(function (t) { return [t, '']; }));
+    h += '<option value="__other"' + (ui.otherFor === it.id ? ' selected' : '') + '>Another tune (type its name)\u2026</option>';
+    return h;
+  }
+
+  /* ---------- Editor ---------- */
+
+  var GRIP = '<svg viewBox="0 0 14 22" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="4" r="1.8"/><circle cx="10" cy="4" r="1.8"/><circle cx="4" cy="11" r="1.8"/><circle cx="10" cy="11" r="1.8"/><circle cx="4" cy="18" r="1.8"/><circle cx="10" cy="18" r="1.8"/></g></svg>';
+
+  function input(path, ph, extra) {
+    return '<input type="text" data-b="' + path + '" data-fid="' + path + '" value="' + esc(getPath(path)) + '" placeholder="' + esc(ph || '') + '" ' + (extra || '') + '>';
+  }
+  function field(label, inner) { return '<label class="f"><span class="f-l">' + esc(label) + '</span>' + inner + '</label>'; }
+
+  function psalmFields(base, it) {
+    var p = PS[it.ps];
+    var h = '<select data-act="psalm" data-path="' + base + '" data-fid="' + base + '.ps" aria-label="Psalm"><option value="">Choose a psalm\u2026</option>' + psalmOptions(it.ps) + '</select>';
+    if (!p) return h;
+    h += '<div class="row2">' +
+      field('From verse', '<select data-act="from" data-path="' + base + '" data-fid="' + base + '.from">' + verseOptions(p, 1, it.from) + '</select>') +
+      field('To verse', '<select data-act="to" data-path="' + base + '" data-fid="' + base + '.to">' + verseOptions(p, it.from, it.to) + '</select>') +
+      '</div>';
+    h += field('Tune', '<select data-act="tune" data-path="' + base + '" data-fid="' + base + '.tune">' + tuneOptions(it, p) + '</select>');
+    if (ui.otherFor === it.id) {
+      h += '<input type="text" data-act="tune-text" data-path="' + base + '" data-fid="' + base + '.tunetext" placeholder="Tune name" aria-label="Tune name" value="">';
+    }
+    var past = history(it.ps)[0];
+    if (past) {
+      var whole = past.from <= 1 && past.to >= p.f.length;
+      h += '<p class="hint">Last sung ' + esc(shortDate(past.date)) + (whole ? '' : ', verses ' + past.from + '\u2013' + past.to) + (past.tune ? ', to ' + esc(past.tune) : '') + '.</p>';
+    }
+    return h;
+  }
+  function itemHTML(si, ii, it) {
+    var base = 'services.' + si + '.items.' + ii;
+    var fields;
+    if (it.type === 'psalm') fields = psalmFields(base, it);
+    else if (it.type === 'sermon') {
+      fields = input(base + '.title', 'Sermon title', 'aria-label="Sermon title"') +
+        '<div class="row2">' + input(base + '.text', 'Text, for example Matthew 5:8', 'aria-label="Sermon text"') + input(base + '.preacher', 'Preacher (optional)', 'aria-label="Preacher"') + '</div>' +
+        '<textarea data-b="' + base + '.outline" data-fid="' + base + '.outline" rows="3" placeholder="Sermon heads for the notes page (optional), one per line" aria-label="Sermon heads for the notes page">' + esc(it.outline) + '</textarea>';
+    } else {
+      fields = input(base + '.detail', (PRESETS[it.kind] || PRESETS.other).hint, 'aria-label="Detail"');
+    }
+    var name = it.label || 'this part';
+    return '<li class="item" data-id="' + it.id + '">' +
+      '<button type="button" class="grip" data-fid="grip-' + it.id + '" title="Drag to move" aria-label="Move ' + esc(name) + '. Drag, or press the up and down arrow keys.">' + GRIP + '</button>' +
+      '<div class="item-main"><div class="item-head">' +
+      '<input class="item-label" type="text" data-b="' + base + '.label" data-fid="' + base + '.label" value="' + esc(it.label) + '" placeholder="Name of this part" aria-label="Name of this part">' +
+      '<label class="stand"><input type="checkbox" data-b="' + base + '.stand"' + (it.stand ? ' checked' : '') + '> Standing</label>' +
+      '<button type="button" class="x" data-act="remove" data-svc="' + si + '" data-id="' + it.id + '" aria-label="Remove ' + esc(name) + '">\u00d7</button>' +
+      '</div><div class="item-fields">' + fields + '</div></div></li>';
+  }
+
+  function secWeek() {
+    var d = parseDate(state.date), w = weekOfMonth(state.date), a = state.church.afternoon;
+    var note = '';
+    if (d) {
+      note = ORD[w] + ' Lord\u2019s Day of ' + MONTHS[d.getMonth()] + '.';
+      if (a.on && a.weeks[w - 1]) note += ' Afternoon: ' + a.weeks[w - 1] + '.';
+    }
+    var warn = d && d.getDay() !== 0 ? '<p class="hint warn">' + esc(longDate(state.date)) + ' is a ' + DAYS[d.getDay()] + '.</p>' : '';
+    return '<section class="sec"><h2>This Lord\u2019s Day</h2>' +
+      field('Date', '<input type="date" data-b="date" data-re="1" data-fid="date" value="' + esc(state.date) + '">') +
+      '<p class="hint">' + esc(note) + '</p>' + warn + '</section>';
+  }
+  function secService(si) {
+    var s = state.services[si], two = state.services[1].on;
+    if (!s.on) return '';
+    var base = 'services.' + si;
+    var h = '<section class="sec"><h2>' + (two ? esc(s.title || (si ? 'Second service' : 'First service')) + ': order' : 'Order of worship') + '</h2>' +
+      '<div class="row2">' + field('Service name', input(base + '.title', 'Morning Worship')) + field('Time', input(base + '.time', '11:00 AM')) + '</div>' +
+      '<p class="hint">Drag the dots to move a part up or down. \u201cStanding\u201d marks it with an asterisk.</p>' +
+      '<ol class="items" data-svc="' + si + '">' + s.items.map(function (it, ii) { return itemHTML(si, ii, it); }).join('') + '</ol>' +
+      '<div class="add-row"><select data-act="add" data-svc="' + si + '" aria-label="Add a part to the order"><option value="">Add a part\u2026</option>' +
+      ADD_MENU.map(function (m) { return '<option value="' + m[0] + '">' + esc(m[1]) + '</option>'; }).join('') + '</select>';
+    if (si === 0 && !two) h += '<button type="button" class="btn btn-line btn-small" data-act="svc-on">Add a second service</button>';
+    if (si === 1) h += '<button type="button" class="btn btn-line btn-small btn-danger" data-act="svc-off">Remove this service</button>';
+    return h + '</div></section>';
+  }
+  function secNotes() {
+    var n = state.notes;
+    var h = '<section class="sec"><h2>Notes page</h2>' +
+      '<label class="check"><input type="checkbox" data-b="notes.on" data-re="1"' + (n.on ? ' checked' : '') + '> Include a place for sermon notes</label>';
+    if (n.on) {
+      h += field('Heading', input('notes.title', 'Sermon Notes')) +
+        '<div class="choice" role="radiogroup" aria-label="Notes style">' +
+        '<label><input type="radio" name="nstyle" data-b="notes.style" value="lined"' + (n.style === 'lined' ? ' checked' : '') + '> Ruled lines</label>' +
+        '<label><input type="radio" name="nstyle" data-b="notes.style" value="blank"' + (n.style === 'blank' ? ' checked' : '') + '> Blank space</label></div>' +
+        '<p class="hint">' + (state.services[1].on
+          ? 'With two services, the notes fill the space under each order of worship.'
+          : 'The notes take the whole page facing the order of worship.') +
+        ' Sermon heads typed under Sermon print here with room beneath each.</p>';
+    }
+    return h + '</section>';
+  }
+  function secAnnouncements() {
+    return '<section class="sec"><h2>Announcements</h2>' +
+      '<textarea data-b="announcements" data-fid="announcements" rows="5" placeholder="Leave a blank line between announcements." aria-label="Announcements">' + esc(state.announcements) + '</textarea>' +
+      '<p class="hint">Printed on the back page. Give an announcement a first line of its own and that line prints as its heading. Leave this empty and the section is left out.</p></section>';
+  }
+  function details(id, title, note, body) {
+    return '<details class="sec" data-open="' + id + '"' + (ui.open[id] ? ' open' : '') + '><summary class="sec-sum">' + esc(title) +
+      (note ? '<span class="sum-note">' + esc(note) + '</span>' : '') + '</summary>' + body + '</details>';
+  }
+  function secChurch() {
+    var c = state.church, b = 'church.';
+    var h = '<p class="sub" style="margin-top:0">Front cover</p>' +
+      field('Line under the logo', input(b + 'place', '')) +
+      field('Cover verse', input(b + 'verse', '')) + field('Reference', input(b + 'verseRef', '')) +
+      field('Verse at the foot of the cover', '<textarea data-b="' + b + 'prepVerse" data-fid="' + b + 'prepVerse" rows="3">' + esc(c.prepVerse) + '</textarea>') +
+      field('Reference', input(b + 'prepRef', '')) +
+      field('Note under it', '<textarea data-b="' + b + 'prepNote" data-fid="' + b + 'prepNote" rows="4">' + esc(c.prepNote) + '</textarea>') +
+      '<p class="sub">Session</p>';
+    c.session.forEach(function (e, i) {
+      var p = b + 'session.' + i + '.';
+      h += '<div class="elder"><div class="row2">' + field('Name', input(p + 'name', '')) + field('Office', input(p + 'role', '')) + '</div>' +
+        '<div class="row2">' + field('Phone', input(p + 'phone', '', 'inputmode="tel"')) + field('Email', input(p + 'email', '', 'inputmode="email" autocapitalize="off"')) + '</div>' +
+        '<button type="button" class="x" data-act="elder-remove" data-i="' + i + '" aria-label="Remove ' + esc(e.name || 'this person') + '">\u00d7</button></div>';
+    });
+    h += '<button type="button" class="btn btn-line btn-small" data-act="elder-add">Add a name</button>' +
+      '<p class="sub">Services</p>' +
+      field('How often the services meet', input(b + 'every', 'Every Lord\u2019s Day')) +
+      '<label class="check"><input type="checkbox" data-b="' + b + 'afternoon.on" data-re="1"' + (c.afternoon.on ? ' checked' : '') + '> Show the afternoon schedule</label>';
+    if (c.afternoon.on) {
+      h += '<div class="row2">' + field('Afternoon heading', input(b + 'afternoon.label', '')) + field('Time', input(b + 'afternoon.time', '')) + '</div>';
+      for (var i = 0; i < 5; i++) h += field(ORD[i + 1] + ' Lord\u2019s Day of the month', input(b + 'afternoon.weeks.' + i, i === 4 ? 'Nothing planned' : ''));
+    }
+    h += '<p class="sub">Location</p>' + field('Place', input(b + 'locName', '')) + field('Address', input(b + 'address', '')) +
+      '<div class="row2">' + field('Phone', input(b + 'phone', '', 'inputmode="tel"')) + field('Website', input(b + 'web', '', 'autocapitalize="off"')) + '</div>';
+    return details('church', 'Cover and church details', 'rarely change', h);
+  }
+  function secPrint() {
+    var radio = function (name, path, val, label) {
+      return '<label><input type="radio" name="' + name + '" data-b="' + path + '" data-re="1" value="' + val + '"' + (getPath(path) === val ? ' checked' : '') + '> ' + label + '</label>';
+    };
+    var h = '<p class="sub" style="margin-top:0">Layout</p><div class="choice">' +
+      radio('layout', 'layout', 'booklet', 'Folded booklet, for printing') + radio('layout', 'layout', 'pages', 'Single pages, for a PDF to post or read on a phone') + '</div>' +
+      '<p class="sub">Ink</p><div class="choice">' + radio('ink', 'ink', 'black', 'Black and white') + radio('ink', 'ink', 'color', 'Church colours') + '</div>' +
+      '<label class="check"><input type="checkbox" data-b="firstLines"' + (state.firstLines ? ' checked' : '') + '> Print the first line of each psalm selection</label>';
+    if (state.layout === 'booklet') {
+      h += '<label class="check"><input type="checkbox" data-b="rotate" data-re="1"' + (state.rotate ? ' checked' : '') + '> Turn the booklet for upright paper (use this on an iPhone or iPad, or if it prints sideways or cut off)</label>' +
+        '<p class="sub">Printing the booklet</p><ol class="print-steps"><li>Paper: Letter. Margins: None. Scale: 100%.</li>' +
+        '<li>Print on both sides, flipped on the short edge.</li><li>Fold in half with the logo on the front.</li></ol>';
+    } else {
+      h += '<p class="hint">Choose \u201cSave as PDF\u201d in the print window. The four pages come out in reading order: cover, order of worship, notes, back.</p>';
+    }
+    return details('print', 'Printing and layout', '', h);
+  }
+  function weekSummary(w) {
+    var bits = allPsalmItems(w.services).map(function (it) { return psalmRef(it).replace(/^Psalm /, ''); });
+    var sermon = '';
+    w.services.forEach(function (s) { if (s.on) s.items.forEach(function (it) { if (it.type === 'sermon' && it.title && !sermon) sermon = it.title; }); });
+    return (bits.length ? 'Psalms ' + bits.join(', ') : 'No psalms chosen') + (sermon ? ' \u00b7 \u201c' + sermon + '\u201d' : '');
+  }
+  function secSaved() {
+    var weeks = state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var h = weeks.length ? '<ul class="saved">' + weeks.map(function (w) {
+      return '<li><div><b>' + esc(longDate(w.date)) + '</b><small>' + esc(weekSummary(w)) + '</small></div>' +
+        '<button type="button" class="btn btn-line btn-small" data-act="week-open" data-date="' + w.date + '">Open</button>' +
+        '<button type="button" class="btn btn-line btn-small btn-danger" data-act="week-delete" data-date="' + w.date + '">Delete</button></li>';
+    }).join('') + '</ul>' : '<p class="hint" style="margin:0 0 12px">Each time you start a new week, the bulletin you were working on is kept here. Its psalms and tunes then show as \u201clast sung\u201d when you choose them again.</p>';
+    h += '<p class="hint">Everything is kept in this browser on this device' + (storageOK ? '' : ' (this browser is not allowing it to be saved right now)') + '.' +
+      (TRIAL ? ' Backup files are switched off in this trial copy.' : ' Save a backup file to move it to another device or keep a copy.') + '</p>';
+    if (!TRIAL) {
+      h += '<div class="btn-row"><button type="button" class="btn btn-line btn-small" data-act="export">Save a backup file</button>' +
+        '<button type="button" class="btn btn-line btn-small" data-act="import">Open a backup file</button></div>';
+    }
+    h += '<div class="btn-row"><button type="button" class="btn btn-line btn-small btn-danger" data-act="reset">Clear everything and start over</button></div>';
+    return details('saved', 'Saved weeks and backup', weeks.length ? String(weeks.length) : '', h);
+  }
+
+  function renderEditor(focusId) {
+    var ed = $('#editor');
+    var act = document.activeElement;
+    var fid = focusId || (act && ed.contains(act) && act.getAttribute('data-fid'));
+    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secChurch() + secPrint() + secSaved();
+    if (fid) {
+      var t = ed.querySelector('[data-fid="' + fid + '"]');
+      if (t) { try { t.focus({ preventScroll: !focusId }); } catch (e) { t.focus(); } }
+    }
+    var d = parseDate(state.date);
+    $('#bar-date').textContent = d ? 'Lord\u2019s Day, ' + shortDate(state.date) : '';
+  }
+
+  /* ---------- The bulletin ---------- */
+
+  var CROWN = '<svg class="crown" viewBox="218 346 216 62" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" d="M226 380 C 245 380, 268 388, 287 401 L326.2 355 L365.4 401 C 384.4 388, 407.4 380, 426.4 380"/><path fill="currentColor" d="M336.3 382.5 L326.2 395.0 L316.1 382.5 L326.2 370.0 Z"/></svg>';
+  var ORN = '<div class="orn"><span></span>' + CROWN + '<span></span></div>';
+  var LINES = new Array(34).join('<i></i>');
+
+  function quoted(s) { s = (s || '').trim(); return s ? '\u201c' + s.replace(/^[\u201c"]+|[\u201d"]+$/g, '') + '\u201d' : ''; }
+  function firstSermon(svc) { return svc.items.filter(function (it) { return it.type === 'sermon'; })[0] || null; }
+  function heads(sermon) {
+    return sermon ? sermon.outline.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 8) : [];
+  }
+  function panel(cls, inner) { return '<section class="panel ' + cls + '"><div class="panel-in">' + inner + '</div></section>'; }
+
+  function coverPanel() {
+    var c = state.church;
+    var logo = state.ink === 'color' ? 'kpc-wordmark-navy.svg' : 'kpc-wordmark-black.svg';
+    return panel('p-cover',
+      '<img class="cv-logo" src="assets/logo/' + logo + '" width="1680" height="629" alt="King Presbyterian Reformed Church">' +
+      (c.place ? '<div class="caps cv-place">' + esc(c.place) + '</div>' : '') +
+      '<div class="cv-mid">' +
+      (c.verse ? '<p class="cv-verse">' + esc(quoted(c.verse)) + '</p>' : '') +
+      (c.verseRef ? '<div class="caps cv-ref">' + esc(c.verseRef) + '</div>' : '') + ORN +
+      '<div class="caps cv-day">Lord\u2019s Day</div>' +
+      '<div class="cv-date">' + esc(longDate(state.date)) + ', A.D.</div></div>' +
+      '<div class="cv-foot">' +
+      (c.prepVerse ? '<p><span class="q">' + esc(quoted(c.prepVerse)) + '</span>' + (c.prepRef ? ' <span class="r">' + esc(c.prepRef) + '</span>' : '') + '</p>' : '') +
+      (c.prepNote ? '<p>' + esc(c.prepNote) + '</p>' : '') + '</div>');
+  }
+
+  function rowBody(it) {
+    if (it.type === 'psalm') {
+      if (!it.ps) return '<div class="scr">Choose a psalm</div>';
+      var h = '<div class="ow-main"><span>' + esc(psalmRef(it)) + '</span>' +
+        (it.tune ? '<span class="ow-tune">Tune: <i>' + esc(it.tune) + '</i></span>' : '<span class="ow-tune scr">Choose a tune</span>') + '</div>';
+      if (state.firstLines) h += '<div class="ow-sub">' + esc(firstLine(it)) + '</div>';
+      return h;
+    }
+    if (it.type === 'sermon') {
+      if (!it.title && !it.text && !it.preacher) return '<div class="scr">Sermon title and text</div>';
+      var by = [it.text, it.preacher].filter(function (x) { return x && x.trim(); });
+      return (it.title ? '<div class="ow-title">' + esc(quoted(it.title)) + '</div>' : '') +
+        (by.length ? '<div class="ow-by">' + by.map(esc).join(' &nbsp;\u00b7&nbsp; ') + '</div>' : '');
+    }
+    return it.detail ? '<div class="ow-main"><span>' + esc(it.detail) + '</span></div>' : '';
+  }
+  function notesBlock(svc, own) {
+    var n = state.notes, hs = heads(firstSermon(svc));
+    var body = hs.length
+      ? hs.map(function (t) { return '<div class="nsec"><div class="nhead">' + esc(t) + '</div><div class="lines">' + LINES + '</div></div>'; }).join('')
+      : '<div class="nsec"><div class="lines">' + LINES + '</div></div>';
+    return '<div class="notes' + (n.style === 'blank' ? ' notes-blank' : '') + '">' +
+      (own ? '' : '<div class="caps notes-h">' + esc(n.title || 'Notes') + '</div>') +
+      '<div class="notes-body">' + body + '</div></div>';
+  }
+  function orderPanel(svc, withNotes) {
+    var w = weekOfMonth(state.date), a = state.church.afternoon;
+    var anyStand = svc.items.some(function (it) { return it.stand; });
+    var aft = a.on && a.weeks[w - 1] ? 'This afternoon' + (a.time ? ', ' + a.time : '') + ': ' + a.weeks[w - 1] : '';
+    var rows = svc.items.map(function (it) {
+      return '<li class="ow-row"><div class="ow-l">' + esc(it.label) + (it.stand ? '<span class="ast">*</span>' : '') + '</div><div class="ow-b">' + rowBody(it) + '</div></li>';
+    }).join('');
+    return panel('p-order',
+      '<header class="ph"><h2>' + esc(svc.title) + '</h2>' + (svc.time ? '<div class="caps ph-time">' + esc(svc.time) + '</div>' : '') + ORN + '</header>' +
+      '<ol class="ow">' + rows + '</ol>' +
+      '<div class="ow-foot"><span>' + (anyStand ? '* Congregation standing' : '') + '</span><span>' + (svc === state.services[0] ? esc(aft) : '') + '</span></div>' +
+      (withNotes ? notesBlock(svc, false) : ''));
+  }
+  function notesPanel(svc) {
+    var s = firstSermon(svc), sub = '';
+    if (s && (s.title || s.text)) {
+      sub = '<div class="ph-sub">' + (s.title ? '<i>' + esc(quoted(s.title)) + '</i>' : '') + (s.title && s.text ? ' &nbsp;\u00b7&nbsp; ' : '') + esc(s.text) + '</div>';
+    }
+    return panel('p-notes', '<header class="ph"><h2>' + esc(state.notes.title || 'Notes') + '</h2>' + sub + ORN + '</header>' + notesBlock(svc, true));
+  }
+  function announcementsHTML() {
+    var blocks = state.announcements.split(/\n\s*\n/).map(function (b) { return b.trim(); }).filter(Boolean);
+    return blocks.map(function (b) {
+      var lines = b.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.length > 1) return '<p><b>' + esc(lines[0]) + '</b><br>' + lines.slice(1).map(esc).join(' ') + '</p>';
+      return '<p>' + esc(lines[0]) + '</p>';
+    }).join('');
+  }
+  function annPanel() {
+    var a = announcementsHTML();
+    return panel('p-order p-ann', a ? '<header class="ph"><h2>Announcements</h2>' + ORN + '</header><div class="ann">' + a + '</div>' : '');
+  }
+  function backPanel(withAnn) {
+    var c = state.church, w = weekOfMonth(state.date), h = '';
+    var ann = withAnn ? announcementsHTML() : '';
+    if (ann) h += '<div class="bk bk-ann"><h3>Announcements</h3><div class="ann">' + ann + '</div></div>';
+    var eld = c.session.filter(function (e) { return e.name.trim(); }).map(function (e) {
+      var contact = [e.phone, e.email].filter(function (x) { return x && x.trim(); }).map(esc).join(' &nbsp;\u00b7&nbsp; ');
+      return '<div class="eld"><b>' + esc(e.name) + '</b>' + (e.role ? ', <i>' + esc(e.role) + '</i>' : '') + (contact ? '<small>' + contact + '</small>' : '') + '</div>';
+    }).join('');
+    if (eld) h += '<div class="bk"><h3>Session</h3>' + eld + '</div>';
+    var svc = state.services.filter(function (s) { return s.on; }).map(function (s) {
+      return '<div class="svc-line"><b>' + esc(s.title) + '</b>' + (s.time ? ', ' + esc(s.time) : '') + '</div>';
+    }).join('');
+    if (c.every) svc += '<div>' + esc(c.every) + '</div>';
+    var a = c.afternoon;
+    if (a.on && a.weeks.some(function (x) { return x.trim(); })) {
+      svc += '<div class="aft"><div class="svc-line"><b>' + esc(a.label) + '</b>' + (a.time ? ', ' + esc(a.time) : '') + '</div><div class="aft-list">' +
+        a.weeks.map(function (x, i) {
+          if (!x.trim()) return '';
+          var now = i === w - 1 ? ' class="now"' : '';
+          return '<span' + now + '>' + ORD[i + 1] + '</span><span' + now + '>' + esc(x) + '</span>';
+        }).join('') + '</div></div>';
+    }
+    h += '<div class="bk"><h3>Lord\u2019s Day Services</h3>' + svc + '</div>';
+    var contact = [c.phone, c.web].filter(function (x) { return x && x.trim(); }).map(esc).join(' &nbsp;\u00b7&nbsp; ');
+    h += '<div class="bk loc"><h3>Location</h3>' + (c.locName ? '<b>' + esc(c.locName) + '</b>' : '') + (c.address ? '<div>' + esc(c.address) + '</div>' : '') + (contact ? '<div>' + contact + '</div>' : '') + '</div>';
+    return panel('p-back', (ann ? '' : '<div class="spacer"></div>' + ORN) + h + '<div class="spacer"></div>');
+  }
+
+  function buildPanels() {
+    var s0 = state.services[0], s1 = state.services[1], n = state.notes.on;
+    var left, right, annInside = false, names;
+    if (s1.on) {
+      left = orderPanel(s0, n); right = orderPanel(s1, n);
+      names = [s0.title || 'First service', s1.title || 'Second service'];
+    } else if (n) {
+      left = orderPanel(s0, false); right = notesPanel(s0);
+      names = ['order of worship', 'notes'];
+    } else {
+      left = orderPanel(s0, false); right = annPanel(); annInside = true;
+      names = ['order of worship', 'announcements'];
+    }
+    return { cover: coverPanel(), left: left, right: right, back: backPanel(!annInside), names: names };
+  }
+  function sheetBlock(kind, label, inner) {
+    return '<div class="sheet-block"><div class="sheet-label">' + esc(label) + '</div><div class="sheet-frame ' + kind + '"><div class="sheet">' + inner + '</div></div></div>';
+  }
+
+  var printing = false;
+  var SMALL = window.matchMedia ? window.matchMedia('(max-width: 759px)') : { matches: false };
+  function shownLayout() { return (!printing && SMALL.matches) ? 'pages' : state.layout; }
+
+  var previewQueued = false;
+  function queuePreview() {
+    if (previewQueued) return;
+    previewQueued = true;
+    requestAnimationFrame(function () { previewQueued = false; renderPreview(); });
+  }
+  function renderPreview() {
+    var box = $('#sheets'), p = buildPanels();
+    box.className = 'sheets' + (state.ink === 'color' ? ' ink-color' : '') + (state.layout === 'booklet' && state.rotate ? ' rotate' : '');
+    var shown = shownLayout();
+    if (shown === 'booklet') {
+      box.innerHTML = sheetBlock('booklet', 'Outside: back page and front cover', p.back + p.cover) +
+        sheetBlock('booklet', 'Inside: ' + p.names[0] + ' and ' + p.names[1], p.left + p.right);
+    } else {
+      box.innerHTML = (shown !== state.layout ? '<p class="sheet-label sheet-note">Shown a page at a time on a small screen. It prints as the folded booklet.</p>' : '') +
+        sheetBlock('single', 'Page 1: front cover', p.cover) + sheetBlock('single', 'Page 2: ' + p.names[0], p.left) +
+        sheetBlock('single', 'Page 3: ' + p.names[1], p.right) + sheetBlock('single', 'Page 4: back page', p.back);
+    }
+    var ps = $('#page-size');
+    if (!ps) { ps = document.createElement('style'); ps.id = 'page-size'; document.head.appendChild(ps); }
+    var size = state.layout === 'pages' ? '5.5in 8.5in' : (state.rotate ? '8.5in 11in' : '11in 8.5in');
+    ps.textContent = '@page { size: ' + size + '; margin: 0; }';
+    fitPanels();
+    updateScale();
+  }
+  /* Shrink the type on any page that is too full, a little at a time. */
+  function fitPanels() {
+    var full = [];
+    $$('#sheets .panel').forEach(function (pn) {
+      var inner = pn.firstElementChild, fit = 1;
+      pn.style.setProperty('--fit', '1');
+      while (inner.scrollHeight > inner.clientHeight + 1 && fit > 0.7) {
+        fit = Math.round((fit - 0.03) * 100) / 100;
+        pn.style.setProperty('--fit', String(fit));
+      }
+      /* An order of worship with the page to itself is set a little larger when there is room. */
+      if (fit === 1 && pn.classList.contains('p-order') && !pn.querySelector('.notes')) {
+        while (fit < 1.15) {
+          var up = Math.round((fit + 0.03) * 100) / 100;
+          pn.style.setProperty('--fit', String(up));
+          var box = inner.getBoundingClientRect(), end = inner.lastElementChild.getBoundingClientRect();
+          if (inner.scrollHeight > inner.clientHeight + 1 || (end.bottom - box.top) > box.height * 0.96) { pn.style.setProperty('--fit', String(fit)); break; }
+          fit = up;
+        }
+      }
+      if (inner.scrollHeight > inner.clientHeight + 1) {
+        full.push(pn.classList.contains('p-back') ? 'the back page' : pn.classList.contains('p-cover') ? 'the front cover' : pn.classList.contains('p-ann') ? 'the announcements page' : 'the order of worship');
+      }
+    });
+    var warn = $('#fit-warn');
+    warn.hidden = !full.length;
+    if (full.length) warn.textContent = 'There is too much to fit on ' + full.filter(function (x, i) { return full.indexOf(x) === i; }).join(' and ') + '. Shorten it or remove something, or the end will be cut off.';
+  }
+  function updateScale() {
+    var desk = $('#desk'), box = $('#sheets');
+    var cs = getComputedStyle(desk);
+    var avail = desk.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!avail || avail < 50) avail = Math.max(document.documentElement.clientWidth - 28, 200);
+    var w = (shownLayout() === 'booklet' ? 11 : 5.5) * 96;
+    box.style.setProperty('--s', String(Math.min(1, Math.floor(avail / w * 1000) / 1000)));
+  }
+
+  /* ---------- Changes ---------- */
+
+  function changed(rerender, focusId) {
+    save();
+    if (rerender) renderEditor(focusId);
+    queuePreview();
+  }
+  function itemAt(path) { return getPath(path); }
+
+  function onInput(e) {
+    var t = e.target, path = t.getAttribute('data-b');
+    if (!path || t.type === 'checkbox' || t.type === 'radio' || t.tagName === 'SELECT' || t.type === 'date') return;
+    setPath(path, t.value);
+    save(); queuePreview();
+  }
+  function onChange(e) {
+    var t = e.target, act = t.getAttribute('data-act'), path = t.getAttribute('data-b');
+    if (act === 'psalm') {
+      var it = itemAt(t.getAttribute('data-path')), p = PS[t.value];
+      it.ps = p ? p.k : '';
+      it.from = p ? 1 : 0; it.to = p ? p.f.length : 0;
+      if (p && it.tune && !knownTune(it.tune, p.m) && addedTunes(p.m).indexOf(it.tune) === -1) it.tune = '';
+      if (!p) it.tune = '';
+      ui.otherFor = null;
+      return changed(true);
+    }
+    if (act === 'from' || act === 'to') {
+      var it2 = itemAt(t.getAttribute('data-path'));
+      it2[act] = parseInt(t.value, 10) || 1;
+      if (it2.to < it2.from) it2.to = it2.from;
+      return changed(true);
+    }
+    if (act === 'tune') {
+      var it3 = itemAt(t.getAttribute('data-path'));
+      if (t.value === '__other') { ui.otherFor = it3.id; return changed(true, t.getAttribute('data-path') + '.tunetext'); }
+      ui.otherFor = null; it3.tune = t.value;
+      return changed(true);
+    }
+    if (act === 'tune-text') {
+      var it4 = itemAt(t.getAttribute('data-path')), name = t.value.trim().replace(/\s+/g, ' ');
+      ui.otherFor = null;
+      if (name) {
+        it4.tune = name;
+        var p4 = PS[it4.ps];
+        if (p4 && !knownTune(name, p4.m) && addedTunes(p4.m).indexOf(name) === -1) state.customTunes.push({ n: name, m: p4.m });
+      }
+      return changed(true);
+    }
+    if (act === 'add') {
+      if (!t.value) return;
+      var svc = state.services[+t.getAttribute('data-svc')], item = newItem(t.value);
+      svc.items.push(item);
+      return changed(true, 'services.' + t.getAttribute('data-svc') + '.items.' + (svc.items.length - 1) + (item.type === 'psalm' ? '.ps' : '.label'));
+    }
+    if (!path) return;
+    if (t.type === 'checkbox') setPath(path, t.checked);
+    else if (t.type === 'radio') { if (t.checked) setPath(path, t.value); }
+    else if (t.type === 'date') { if (parseDate(t.value)) setPath(path, t.value); }
+    else setPath(path, t.value);
+    changed(t.hasAttribute('data-re') || t.type === 'date');
+  }
+
+  function ask(title, bodyHTML, okLabel, cb, cancelLabel) {
+    var d = $('#dlg');
+    $('#dlg-title').textContent = title;
+    $('#dlg-body').innerHTML = bodyHTML;
+    $('#dlg-ok').textContent = okLabel || 'OK';
+    $('#dlg-cancel').hidden = cancelLabel === false;
+    $('#dlg-cancel').textContent = cancelLabel || 'Cancel';
+    d.returnValue = '';
+    d.onclose = function () { d.onclose = null; if (d.returnValue === 'ok' && cb) cb(d); };
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $('#toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+
+  function archiveCurrent() {
+    var snap = { date: state.date, services: clone(state.services), announcements: state.announcements };
+    state.archive = state.archive.filter(function (w) { return w.date !== state.date; });
+    state.archive.push(snap);
+    state.archive.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (state.archive.length > 120) state.archive = state.archive.slice(-120);
+  }
+  function startNextWeek(keepAnn) {
+    archiveCurrent();
+    state.date = addDays(state.date, 7);
+    state.services.forEach(function (s) {
+      s.items.forEach(function (it) {
+        it.id = uid();
+        if (it.type === 'psalm') { it.ps = ''; it.from = 0; it.to = 0; it.tune = ''; }
+        else if (it.type === 'sermon') { it.title = ''; it.text = ''; it.outline = ''; }
+        else if ((PRESETS[it.kind] || {}).weekly) it.detail = '';
+      });
+    });
+    if (!keepAnn) state.announcements = '';
+    ui.otherFor = null;
+    changed(true);
+    $('#editor').scrollTop = 0;
+    if (window.scrollTo) window.scrollTo(0, 0);
+    toast('Ready for ' + longDate(state.date) + '. Last week is under Saved weeks.');
+  }
+
+  function saveFile(name, text) {
+    var a = document.createElement('a');
+    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 500);
+  }
+
+  function onClick(e) {
+    var b = e.target.closest('[data-act]');
+    if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
+    var act = b.getAttribute('data-act');
+    if (act === 'remove') {
+      var svc = state.services[+b.getAttribute('data-svc')];
+      svc.items = svc.items.filter(function (it) { return it.id !== b.getAttribute('data-id'); });
+      return changed(true);
+    }
+    if (act === 'svc-on') { state.services[1].on = true; if (!state.services[1].time) state.services[1].time = ''; return changed(true); }
+    if (act === 'svc-off') {
+      return ask('Remove the second service?', '<p>Its order of worship is kept in case you add it back.</p>', 'Remove it', function () { state.services[1].on = false; changed(true); });
+    }
+    if (act === 'elder-add') { state.church.session.push({ name: '', role: '', phone: '', email: '' }); return changed(true, 'church.session.' + (state.church.session.length - 1) + '.name'); }
+    if (act === 'elder-remove') { state.church.session.splice(+b.getAttribute('data-i'), 1); return changed(true); }
+    if (act === 'next-week') {
+      var next = longDate(addDays(state.date, 7));
+      return ask('Start ' + next + '?',
+        '<p>The order of worship stays as it is. The psalms, tunes, readings and sermon are cleared, and this week\u2019s bulletin is kept under Saved weeks.</p>' +
+        '<label class="check"><input type="checkbox" id="keep-ann" checked> Keep the announcements</label>',
+        'Start next week', function (d) { startNextWeek($('#keep-ann', d).checked); });
+    }
+    if (act === 'print') {
+      if (TRIAL) {
+        return ask('Printing is switched off in the trial', '<p>This trial copy runs inside Claude, which does not allow a page to open the print window. On kingpres.com this button opens it, so you can print the booklet or save it as a PDF.</p><p>The sample PDF sent with the trial shows how the printed bulletin comes out.</p>', 'OK', null, false);
+      }
+      var go = function () { printing = true; renderPreview(); window.print(); };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+      return;
+    }
+    if (act === 'week-open') {
+      var w = state.archive.filter(function (x) { return x.date === b.getAttribute('data-date'); })[0];
+      if (!w) return;
+      return ask('Open ' + longDate(w.date) + '?', '<p>The bulletin you are working on now is kept under Saved weeks first.</p>', 'Open it', function () {
+        archiveCurrent();
+        state.date = w.date; state.services = cleanServices(clone(w.services), freshState().services); state.announcements = w.announcements || '';
+        ui.otherFor = null; changed(true); toast('Opened ' + longDate(w.date) + '.');
+      });
+    }
+    if (act === 'week-delete') {
+      var dt = b.getAttribute('data-date');
+      return ask('Delete ' + longDate(dt) + '?', '<p>This removes that saved week from this device. It cannot be brought back.</p>', 'Delete it', function () {
+        state.archive = state.archive.filter(function (x) { return x.date !== dt; }); changed(true);
+      });
+    }
+    if (act === 'export') {
+      saveFile('king-prc-bulletin-backup-' + state.date + '.json', JSON.stringify({ app: 'kingprc-bulletin', v: 1, saved: new Date().toISOString(), state: state }, null, 1));
+      return;
+    }
+    if (act === 'import') { $('#import-file').value = ''; $('#import-file').click(); return; }
+    if (act === 'reset') {
+      return ask('Clear everything?', '<p>This removes this week\u2019s bulletin, the saved weeks and the church details from this device, and starts again from the standard order. It cannot be undone.</p>', 'Clear everything', function () {
+        state = freshState(); ui.otherFor = null; changed(true); toast('Started over.');
+      });
+    }
+  }
+  function onImport(e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var obj = null;
+      try { obj = JSON.parse(String(r.result)); } catch (err) { obj = null; }
+      if (!obj || obj.app !== 'kingprc-bulletin' || !obj.state) {
+        return ask('That file could not be opened', '<p>Choose a backup file saved from this bulletin builder. Its name starts with \u201cking-prc-bulletin-backup\u201d.</p>', 'OK', null, false);
+      }
+      ask('Open this backup?', '<p>It replaces everything in the builder on this device: this week\u2019s bulletin, the saved weeks and the church details.</p>', 'Replace with the backup', function () {
+        state = normalize(obj.state); ui.otherFor = null; changed(true); toast('Backup opened.');
+      });
+    };
+    r.readAsText(f);
+  }
+
+  /* ---------- Drag and drop ---------- */
+
+  function commitOrder(list) {
+    var svc = state.services[+list.getAttribute('data-svc')], byId = {};
+    svc.items.forEach(function (it) { byId[it.id] = it; });
+    svc.items = $$('.item', list).map(function (li) { return byId[li.getAttribute('data-id')]; }).filter(Boolean);
+  }
+  function scroller() {
+    var ed = $('#editor');
+    return getComputedStyle(ed).overflowY === 'auto' ? ed : null;
+  }
+  function onPointerDown(e) {
+    var grip = e.target.closest('.grip');
+    if (!grip || (e.button && e.button !== 0)) return;
+    var li = grip.closest('.item'), list = li.parentNode;
+    e.preventDefault();
+    var rect = li.getBoundingClientRect(), offY = e.clientY - rect.top, lastY = e.clientY;
+    var ph = document.createElement('li');
+    ph.className = 'item-placeholder';
+    ph.style.height = rect.height + 'px';
+    list.insertBefore(ph, li);
+    li.classList.add('dragging');
+    li.style.width = rect.width + 'px';
+    li.style.left = rect.left + 'px';
+    li.style.top = rect.top + 'px';
+    document.body.classList.add('is-dragging');
+    var sc = scroller(), raf = 0, done = false;
+
+    function place() {
+      li.style.top = (lastY - offY) + 'px';
+      var sibs = $$('.item', list).filter(function (x) { return x !== li; }), before = null;
+      for (var i = 0; i < sibs.length; i++) {
+        var r = sibs[i].getBoundingClientRect();
+        if (lastY < r.top + r.height / 2) { before = sibs[i]; break; }
+      }
+      if (before) { if (ph.nextElementSibling !== before) list.insertBefore(ph, before); }
+      else if (list.lastElementChild !== ph) list.appendChild(ph);
+    }
+    function tick() {
+      if (done) return;
+      var top = sc ? sc.getBoundingClientRect().top : 104, bottom = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
+      var d = 0;
+      if (lastY < top + 60) d = -Math.ceil((top + 60 - lastY) / 5);
+      else if (lastY > bottom - 60) d = Math.ceil((lastY - (bottom - 60)) / 5);
+      if (d) { if (sc) sc.scrollTop += d; else window.scrollBy(0, d); place(); }
+      raf = requestAnimationFrame(tick);
+    }
+    function move(ev) { lastY = ev.clientY; place(); ev.preventDefault(); }
+    function up() {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      list.insertBefore(li, ph);
+      ph.remove();
+      li.classList.remove('dragging');
+      li.style.width = li.style.left = li.style.top = '';
+      document.body.classList.remove('is-dragging');
+      commitOrder(list);
+      changed(true, 'grip-' + li.getAttribute('data-id'));
+    }
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    raf = requestAnimationFrame(tick);
+  }
+  function onKeyDown(e) {
+    var grip = e.target.closest && e.target.closest('.grip');
+    if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    var li = grip.closest('.item'), list = li.parentNode;
+    var svc = state.services[+list.getAttribute('data-svc')], id = li.getAttribute('data-id');
+    var i = svc.items.findIndex(function (it) { return it.id === id; }), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (i < 0 || j < 0 || j >= svc.items.length) return;
+    var tmp = svc.items[i]; svc.items[i] = svc.items[j]; svc.items[j] = tmp;
+    changed(true, 'grip-' + id);
+  }
+
+  /* ---------- Start ---------- */
+
+  function setTab(tab) {
+    $('#work').setAttribute('data-tab', tab);
+    $$('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === tab)); });
+    if (tab === 'preview') { renderPreview(); window.scrollTo(0, 0); }
+  }
+
+  function start() {
+    state = load();
+    renderEditor();
+    renderPreview();
+    var ed = $('#editor');
+    ed.addEventListener('input', onInput);
+    ed.addEventListener('change', onChange);
+    ed.addEventListener('pointerdown', onPointerDown);
+    ed.addEventListener('keydown', onKeyDown);
+    ed.addEventListener('toggle', function (e) {
+      var id = e.target.getAttribute && e.target.getAttribute('data-open');
+      if (id) ui.open[id] = e.target.open;
+    }, true);
+    document.addEventListener('click', onClick);
+    $('#import-file').addEventListener('change', onImport);
+    $$('.tabs button').forEach(function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); }); });
+    var wasSmall = SMALL.matches;
+    window.addEventListener('resize', function () {
+      if (printing) return;
+      if (wasSmall !== SMALL.matches) renderPreview(); else updateScale();
+      wasSmall = SMALL.matches;
+    });
+    var donePrinting = function () { if (printing) { printing = false; renderPreview(); } };
+    window.addEventListener('beforeprint', function () { printing = true; renderPreview(); });
+    window.addEventListener('afterprint', donePrinting);
+    window.addEventListener('focus', function () { setTimeout(donePrinting, 400); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitPanels(); });
+    $$('#sheets img').forEach(function (im) { if (!im.complete) im.addEventListener('load', fitPanels, { once: true }); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
