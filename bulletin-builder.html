@@ -12,9 +12,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
-<link rel="stylesheet" href="assets/bulletin-builder.css?v=20261227b">
+<link rel="stylesheet" href="assets/bulletin-sheet.css?v=20261227c">
+<link rel="stylesheet" href="assets/bulletin-builder.css?v=20261227c">
 </head>
-<body>
+<body class="locked">
+
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gate-form" autocomplete="off" novalidate>
+    <img class="gate-logo" src="assets/logo/kpc-wordmark-navy.svg" alt="King Presbyterian Reformed Church" width="1680" height="629">
+    <h1 id="gate-title"></h1>
+    <div id="gate-body"></div>
+    <p class="gate-err" id="gate-err" role="alert" hidden></p>
+    <button type="submit" class="btn btn-solid" id="gate-go"></button>
+    <button type="button" class="gate-link" id="gate-alt" hidden></button>
+  </form>
+</div>
 
 <header class="bar">
   <a class="bar-home" href="index.html" aria-label="King Presbyterian Reformed Church, home">
@@ -25,8 +37,8 @@
     <span id="bar-date"></span>
   </div>
   <div class="bar-actions">
-    <button type="button" class="btn btn-quiet" data-act="next-week"><span class="wide">Start </span><span class="nw">next week</span></button>
-    <button type="button" class="btn btn-gold" data-act="print">Print<span class="wide"> or save PDF</span></button>
+    <button type="button" class="btn btn-quiet" data-act="print">Print<span class="wide"> or save PDF</span></button>
+    <button type="button" class="btn btn-gold" data-act="publish">Publish</button>
   </div>
 </header>
 
@@ -54,12 +66,13 @@
   </form>
 </dialog>
 
+<div id="web-sheets" class="sheets" aria-hidden="true"></div>
 <input type="file" id="import-file" accept="application/json,.json" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <noscript><p style="padding:24px">The bulletin builder needs JavaScript turned on.</p></noscript>
 
-<script src="assets/psalter-data.js?v=20261227b"></script>
-<script src="assets/bulletin-builder.js?v=20261227b"></script>
+<script src="assets/psalter-data.js?v=20261227c"></script>
+<script src="assets/bulletin-builder.js?v=20261227c"></script>
 </body>
 </html>

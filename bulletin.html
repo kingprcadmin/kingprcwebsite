@@ -23,8 +23,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="assets/site.css?v=20261218u">
+<link rel="stylesheet" href="assets/bulletin-sheet.css?v=20261227c">
 <script>
 document.documentElement.classList.add('js');
 document.addEventListener('DOMContentLoaded', function () {
@@ -70,10 +71,14 @@ document.addEventListener('DOMContentLoaded', function () {
 </section>
 
 <section>
-  <div class="wrap section narrow">
-    <div id="bulletin-empty" class="prose center">
+  <div class="wrap section">
+    <div id="bulletin-empty" class="prose center" style="margin:0 auto">
       <p>The bulletin for the coming Lord’s Day, with the order of worship and announcements, is posted here each week.</p>
       <p class="muted">Lord’s Day worship is at 11:00 AM at 2473 Slate Road, King.</p>
+    </div>
+    <div id="bulletin-live" hidden>
+      <p id="bulletin-title" class="bulletin-title muted"></p>
+      <div id="bulletin-pages" class="sheets bulletin-pages"></div>
     </div>
     <div id="bulletin-current" hidden>
       <div class="bulletin-bar">
@@ -87,24 +92,60 @@ document.addEventListener('DOMContentLoaded', function () {
   </div>
 </section>
 <script>
+/* The bulletin published from the bulletin builder is kept in bulletin/current.json.
+   If there is none, a PDF at bulletin/current.pdf is shown instead, as before. */
 (function () {
-  var url = 'bulletin/current.pdf';
   if (!window.fetch) return;
-  fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
-    var type = r.headers.get('content-type') || '';
-    if (!r.ok || type.indexOf('pdf') === -1) return;
-    var posted = r.headers.get('last-modified');
-    if (posted) {
-      var d = new Date(posted);
-      if (!isNaN(d)) {
-        document.getElementById('bulletin-date').textContent =
-          'Posted ' + d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-      }
+  var empty = document.getElementById('bulletin-empty');
+
+  function showPages(d) {
+    var box = document.getElementById('bulletin-pages');
+    box.className = 'sheets bulletin-pages' + (d.ink === 'color' ? ' ink-color' : '');
+    d.panels.forEach(function (html) {
+      var frame = document.createElement('div'), sheet = document.createElement('div');
+      frame.className = 'sheet-frame single';
+      sheet.className = 'sheet';
+      sheet.innerHTML = html;
+      frame.appendChild(sheet);
+      box.appendChild(frame);
+    });
+    document.getElementById('bulletin-title').textContent = d.title || '';
+    empty.hidden = true;
+    document.getElementById('bulletin-live').hidden = false;
+    function size() {
+      var w = box.clientWidth, page = 5.5 * 96, gap = 24;
+      var s = w >= 760 ? (w - gap) / (2 * page) : w / page;
+      box.style.setProperty('--s', String(Math.min(1, Math.floor(s * 1000) / 1000)));
     }
-    document.getElementById('bulletin-view').src = url;
-    document.getElementById('bulletin-empty').hidden = true;
-    document.getElementById('bulletin-current').hidden = false;
-  }).catch(function () {});
+    size();
+    window.addEventListener('resize', size);
+  }
+
+  function showPdf() {
+    var url = 'bulletin/current.pdf';
+    fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      var type = r.headers.get('content-type') || '';
+      if (!r.ok || type.indexOf('pdf') === -1) return;
+      var posted = r.headers.get('last-modified');
+      if (posted) {
+        var d = new Date(posted);
+        if (!isNaN(d)) {
+          document.getElementById('bulletin-date').textContent =
+            'Posted ' + d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        }
+      }
+      document.getElementById('bulletin-view').src = url;
+      empty.hidden = true;
+      document.getElementById('bulletin-current').hidden = false;
+    }).catch(function () {});
+  }
+
+  fetch('bulletin/current.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d && Array.isArray(d.panels) && d.panels.length) showPages(d); else showPdf();
+    })
+    .catch(showPdf);
 })();
 </script>
 

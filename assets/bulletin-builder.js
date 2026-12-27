@@ -81,12 +81,12 @@
 
   function freshState() {
     return {
-      v: 1,
+      v: 2,
       date: upcomingLordsDay(),
       layout: 'booklet',
       ink: 'black',
       rotate: IOS,
-      firstLines: true,
+      firstLines: false,
       services: [
         { on: true, title: 'Morning Worship', time: '11:00 AM', items: standardOrder() },
         { on: false, title: 'Evening Worship', time: '', items: standardOrder() }
@@ -97,9 +97,9 @@
         place: 'King, North Carolina',
         verse: '\u2026to the praise of the glory of His grace\u2026',
         verseRef: 'Ephesians 1:6',
-        prepVerse: 'God is greatly to be feared in the assembly of the saints, and to be had in reverence of all them that are about him.',
-        prepRef: 'Psalm 89:7',
-        prepNote: 'Having prepared your hearts in a reverent manner, please be seated in a timely fashion, and do all in your power to cause no distraction, directing all your attention exclusively to the worship of God.',
+        prepVerse: 'Blessed are they that dwell in thy house: they will be still praising thee. Selah.',
+        prepRef: 'Psalm 84:4',
+        prepNote: '',
         session: [
           { name: 'Pastor Mike Ericson', role: 'Session Moderator', phone: '', email: '' },
           { name: 'Stephen J. Stam', role: 'Ruling Elder, Clerk of Session', phone: '', email: '' },
@@ -114,7 +114,8 @@
         web: 'kingpres.com'
       },
       customTunes: [],
-      archive: []
+      archive: [],
+      published: null
     };
   }
 
@@ -150,7 +151,7 @@
     s.layout = raw.layout === 'pages' ? 'pages' : 'booklet';
     s.ink = raw.ink === 'color' ? 'color' : 'black';
     s.rotate = typeof raw.rotate === 'boolean' ? raw.rotate : f.rotate;
-    s.firstLines = raw.firstLines !== false;
+    s.firstLines = raw.firstLines === true;
     s.services = cleanServices(raw.services, f.services);
     if (raw.notes && typeof raw.notes === 'object') {
       s.notes = { on: raw.notes.on !== false, title: str(raw.notes.title, f.notes.title), style: raw.notes.style === 'blank' ? 'blank' : 'lined' };
@@ -172,6 +173,14 @@
         weeks: [0, 1, 2, 3, 4].map(function (i) { return Array.isArray(a.weeks) ? str(a.weeks[i], '') : f.church.afternoon.weeks[i]; })
       };
     }
+    /* Bulletins saved before the cover changed: Psalm 84:4 at the foot, no seating note, no first lines under the psalms. */
+    if (!(raw.v >= 2)) {
+      s.firstLines = false;
+      var now = freshState().church;
+      if (/^God is greatly to be feared/.test(s.church.prepVerse)) { s.church.prepVerse = now.prepVerse; s.church.prepRef = now.prepRef; }
+      if (/^Having prepared your hearts/.test(s.church.prepNote)) s.church.prepNote = '';
+    }
+    if (raw.published && typeof raw.published === 'object' && parseDate(raw.published.date)) s.published = { date: raw.published.date, at: str(raw.published.at, '') };
     if (Array.isArray(raw.customTunes)) {
       s.customTunes = raw.customTunes.map(function (t) {
         return typeof t === 'string' ? { n: t.trim(), m: '' } : { n: str(t && t.n, '').trim(), m: str(t && t.m, '') };
@@ -373,7 +382,8 @@
     var warn = d && d.getDay() !== 0 ? '<p class="hint warn">' + esc(longDate(state.date)) + ' is a ' + DAYS[d.getDay()] + '.</p>' : '';
     return '<section class="sec"><h2>This Lord\u2019s Day</h2>' +
       field('Date', '<input type="date" data-b="date" data-re="1" data-fid="date" value="' + esc(state.date) + '">') +
-      '<p class="hint">' + esc(note) + '</p>' + warn + '</section>';
+      '<p class="hint">' + esc(note) + '</p>' + warn +
+      '<div class="btn-row"><button type="button" class="btn btn-line btn-small" data-act="next-week">Start next week\u2019s bulletin</button></div></section>';
   }
   function secService(si) {
     var s = state.services[si], two = state.services[1].on;
@@ -410,6 +420,20 @@
       '<textarea data-b="announcements" data-fid="announcements" rows="5" placeholder="Leave a blank line between announcements." aria-label="Announcements">' + esc(state.announcements) + '</textarea>' +
       '<p class="hint">Printed on the back page. Give an announcement a first line of its own and that line prints as its heading. Leave this empty and the section is left out.</p></section>';
   }
+  function secPublish() {
+    var p = state.published, when = '';
+    if (p && p.at) {
+      var d = new Date(p.at);
+      if (!isNaN(d)) when = ' on ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+    var status = p ? 'The bulletin for ' + longDate(p.date) + ' was published from this device' + when + '.' : 'Nothing has been published from this device yet.';
+    return '<section class="sec"><h2>Bulletin page</h2><p class="hint" style="margin:0 0 10px">' + esc(status) + '</p>' +
+      '<div class="btn-row" style="margin-top:0"><button type="button" class="btn btn-solid" data-act="publish">Publish this bulletin</button>' +
+      (TRIAL ? '' : '<a class="btn btn-line" href="' + SITE.page + '" target="_blank" rel="noopener">Open the Bulletin page</a>') + '</div>' +
+      '<p class="hint">Publishing puts the cover, the order of worship and the back page on the website\u2019s Bulletin page for anyone to read, including any phone numbers and email addresses on the back page. The notes page is left out.</p>' +
+      '<div class="btn-row"><button type="button" class="btn btn-line btn-small btn-danger" data-act="unpublish">Take the bulletin off the website</button>' +
+      '<button type="button" class="btn btn-line btn-small" data-act="access-reset">Change the password on this device</button></div></section>';
+  }
   function details(id, title, note, body) {
     return '<details class="sec" data-open="' + id + '"' + (ui.open[id] ? ' open' : '') + '><summary class="sec-sum">' + esc(title) +
       (note ? '<span class="sum-note">' + esc(note) + '</span>' : '') + '</summary>' + body + '</details>';
@@ -421,7 +445,7 @@
       field('Cover verse', input(b + 'verse', '')) + field('Reference', input(b + 'verseRef', '')) +
       field('Verse at the foot of the cover', '<textarea data-b="' + b + 'prepVerse" data-fid="' + b + 'prepVerse" rows="3">' + esc(c.prepVerse) + '</textarea>') +
       field('Reference', input(b + 'prepRef', '')) +
-      field('Note under it', '<textarea data-b="' + b + 'prepNote" data-fid="' + b + 'prepNote" rows="4">' + esc(c.prepNote) + '</textarea>') +
+      field('Note under it (optional)', '<textarea data-b="' + b + 'prepNote" data-fid="' + b + 'prepNote" rows="2">' + esc(c.prepNote) + '</textarea>') +
       '<p class="sub">Session</p>';
     c.session.forEach(function (e, i) {
       var p = b + 'session.' + i + '.';
@@ -485,7 +509,7 @@
     var ed = $('#editor');
     var act = document.activeElement;
     var fid = focusId || (act && ed.contains(act) && act.getAttribute('data-fid'));
-    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secChurch() + secPrint() + secSaved();
+    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secPublish() + secChurch() + secPrint() + secSaved();
     if (fid) {
       var t = ed.querySelector('[data-fid="' + fid + '"]');
       if (t) { try { t.focus({ preventScroll: !focusId }); } catch (e) { t.focus(); } }
@@ -512,15 +536,15 @@
     var logo = state.ink === 'color' ? 'kpc-wordmark-navy.svg' : 'kpc-wordmark-black.svg';
     return panel('p-cover',
       '<img class="cv-logo" src="assets/logo/' + logo + '" width="1680" height="629" alt="King Presbyterian Reformed Church">' +
-      (c.place ? '<div class="caps cv-place">' + esc(c.place) + '</div>' : '') +
+      (c.place ? '<div class="kc cv-place">' + esc(c.place) + '</div>' : '') +
       '<div class="cv-mid">' +
       (c.verse ? '<p class="cv-verse">' + esc(quoted(c.verse)) + '</p>' : '') +
-      (c.verseRef ? '<div class="caps cv-ref">' + esc(c.verseRef) + '</div>' : '') + ORN +
-      '<div class="caps cv-day">Lord\u2019s Day</div>' +
-      '<div class="cv-date">' + esc(longDate(state.date)) + ', A.D.</div></div>' +
-      '<div class="cv-foot">' +
+      (c.verseRef ? '<div class="kc cv-ref">' + esc(c.verseRef) + '</div>' : '') + ORN +
+      '<div class="kc cv-day">Lord\u2019s Day</div>' +
+      '<div class="cv-date">' + esc(longDate(state.date)) + '</div></div>' +
+      (c.prepVerse || c.prepNote ? '<div class="cv-foot">' +
       (c.prepVerse ? '<p><span class="q">' + esc(quoted(c.prepVerse)) + '</span>' + (c.prepRef ? ' <span class="r">' + esc(c.prepRef) + '</span>' : '') + '</p>' : '') +
-      (c.prepNote ? '<p>' + esc(c.prepNote) + '</p>' : '') + '</div>');
+      (c.prepNote ? '<p>' + esc(c.prepNote) + '</p>' : '') + '</div>' : ''));
   }
 
   function rowBody(it) {
@@ -545,7 +569,7 @@
       ? hs.map(function (t) { return '<div class="nsec"><div class="nhead">' + esc(t) + '</div><div class="lines">' + LINES + '</div></div>'; }).join('')
       : '<div class="nsec"><div class="lines">' + LINES + '</div></div>';
     return '<div class="notes' + (n.style === 'blank' ? ' notes-blank' : '') + '">' +
-      (own ? '' : '<div class="caps notes-h">' + esc(n.title || 'Notes') + '</div>') +
+      (own ? '' : '<div class="kc notes-h">' + esc(n.title || 'Notes') + '</div>') +
       '<div class="notes-body">' + body + '</div></div>';
   }
   function orderPanel(svc, withNotes) {
@@ -556,7 +580,7 @@
       return '<li class="ow-row"><div class="ow-l">' + esc(it.label) + (it.stand ? '<span class="ast">*</span>' : '') + '</div><div class="ow-b">' + rowBody(it) + '</div></li>';
     }).join('');
     return panel('p-order',
-      '<header class="ph"><h2>' + esc(svc.title) + '</h2>' + (svc.time ? '<div class="caps ph-time">' + esc(svc.time) + '</div>' : '') + ORN + '</header>' +
+      '<header class="ph"><h2>' + esc(svc.title) + '</h2>' + (svc.time ? '<div class="kc ph-time">' + esc(svc.time) + '</div>' : '') + ORN + '</header>' +
       '<ol class="ow">' + rows + '</ol>' +
       '<div class="ow-foot"><span>' + (anyStand ? '* Congregation standing' : '') + '</span><span>' + (svc === state.services[0] ? esc(aft) : '') + '</span></div>' +
       (withNotes ? notesBlock(svc, false) : ''));
@@ -657,9 +681,9 @@
     updateScale();
   }
   /* Shrink the type on any page that is too full, a little at a time. */
-  function fitPanels() {
-    var full = [];
-    $$('#sheets .panel').forEach(function (pn) {
+  function fitPanels(root) {
+    var full = [], main = !root;
+    $$('.panel', root || $('#sheets')).forEach(function (pn) {
       var inner = pn.firstElementChild, fit = 1;
       pn.style.setProperty('--fit', '1');
       while (inner.scrollHeight > inner.clientHeight + 1 && fit > 0.7) {
@@ -680,6 +704,7 @@
         full.push(pn.classList.contains('p-back') ? 'the back page' : pn.classList.contains('p-cover') ? 'the front cover' : pn.classList.contains('p-ann') ? 'the announcements page' : 'the order of worship');
       }
     });
+    if (!main) return;
     var warn = $('#fit-warn');
     warn.hidden = !full.length;
     if (full.length) warn.textContent = 'There is too much to fit on ' + full.filter(function (x, i) { return full.indexOf(x) === i; }).join(' and ') + '. Shorten it or remove something, or the end will be cut off.';
@@ -691,6 +716,197 @@
     if (!avail || avail < 50) avail = Math.max(document.documentElement.clientWidth - 28, 200);
     var w = (shownLayout() === 'booklet' ? 11 : 5.5) * 96;
     box.style.setProperty('--s', String(Math.min(1, Math.floor(avail / w * 1000) / 1000)));
+  }
+
+  /* ---------- Password and publishing ----------
+     The page can post to the website only with an access token from GitHub. The token is kept on this
+     device, encrypted with the password, and is sent to api.github.com and nowhere else. */
+
+  var SITE = { owner: 'kingprcadmin', repo: 'kingprcwebsite', branch: 'main', path: 'bulletin/current.json', page: 'bulletin.html' };
+  var API = 'https://api.github.com/repos/' + SITE.owner + '/' + SITE.repo;
+  var ACCESS_KEY = 'kingprc.bulletin.access.v1';
+  var token = null;   // held in memory only, while the page is open
+
+  function b64(bytes) {
+    var a = new Uint8Array(bytes), out = '';
+    for (var i = 0; i < a.length; i++) out += String.fromCharCode(a[i]);
+    return btoa(out);
+  }
+  function unb64(str64) {
+    var bin = atob(str64), a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return a;
+  }
+  function utf8(text) { return new TextEncoder().encode(text); }
+  function keyFrom(password, salt, rounds) {
+    return crypto.subtle.importKey('raw', utf8(password), 'PBKDF2', false, ['deriveKey']).then(function (km) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: rounds, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function seal(secret, password) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), rounds = 310000;
+    return keyFrom(password, salt, rounds).then(function (k) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, utf8(secret));
+    }).then(function (ct) { return { v: 1, rounds: rounds, salt: b64(salt), iv: b64(iv), ct: b64(ct) }; });
+  }
+  function unseal(rec, password) {
+    return keyFrom(password, unb64(rec.salt), rec.rounds).then(function (k) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(rec.iv) }, k, unb64(rec.ct));
+    }).then(function (pt) { return new TextDecoder().decode(pt); });
+  }
+  function accessRecord() {
+    try {
+      var r = JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null');
+      return r && r.salt && r.iv && r.ct && r.rounds ? r : null;
+    } catch (e) { return null; }
+  }
+  function gh(method, url, body, tok) {
+    return fetch(url, {
+      method: method, cache: 'no-store',
+      headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + (tok || token), 'X-GitHub-Api-Version': '2022-11-28' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  function ghProblem(status) {
+    if (status === 401) return 'GitHub did not accept the access token. It may have expired or been deleted. Use \u201cChange the password on this device\u201d to enter a new one.';
+    if (status === 403 || status === 404) return 'The access token is not allowed to change the website. It needs \u201cContents: Read and write\u201d on the kingprcwebsite repository.';
+    if (status === 409 || status === 422) return 'The Bulletin page changed while this was being sent. Try again.';
+    return 'GitHub answered with an error (' + status + '). Try again in a minute.';
+  }
+  function ghFail(status) { var e = new Error(ghProblem(status)); e.friendly = true; throw e; }
+
+  /* The pages as they will show on the website: cover, order of worship, back page. */
+  function webPanels() {
+    var box = $('#web-sheets'), s0 = state.services[0], s1 = state.services[1];
+    box.className = 'sheets' + (state.ink === 'color' ? ' ink-color' : '');
+    box.innerHTML = coverPanel() + orderPanel(s0, false) + (s1.on ? orderPanel(s1, false) : '') + backPanel(true);
+    $$('.scr', box).forEach(function (n) { n.remove(); });
+    fitPanels(box);
+    var out = $$('.panel', box).map(function (pn) { return pn.outerHTML; });
+    box.innerHTML = '';
+    return out;
+  }
+  function currentFile() {
+    var url = API + '/contents/' + SITE.path;
+    return gh('GET', url + '?ref=' + SITE.branch).then(function (r) {
+      if (r.status === 200) return r.json();
+      if (r.status === 404) return null;
+      return ghFail(r.status);
+    });
+  }
+  function publishNow() {
+    var payload = { v: 1, date: state.date, title: 'Lord\u2019s Day, ' + longDate(state.date), published: new Date().toISOString(), ink: state.ink, panels: webPanels() };
+    return currentFile().then(function (cur) {
+      var body = { message: 'Bulletin for ' + longDate(state.date), content: b64(utf8(JSON.stringify(payload, null, 1))), branch: SITE.branch };
+      if (cur && cur.sha) body.sha = cur.sha;
+      return gh('PUT', API + '/contents/' + SITE.path, body);
+    }).then(function (r) {
+      if (r.status !== 200 && r.status !== 201) return ghFail(r.status);
+      state.published = { date: state.date, at: payload.published };
+      changed(true);
+    });
+  }
+  function unpublishNow() {
+    return currentFile().then(function (cur) {
+      if (!cur) return null;
+      return gh('DELETE', API + '/contents/' + SITE.path, { message: 'Take the bulletin off the Bulletin page', sha: cur.sha, branch: SITE.branch });
+    }).then(function (r) {
+      if (r && r.status !== 200) return ghFail(r.status);
+      state.published = null;
+      changed(true);
+    });
+  }
+  function sending(promise, okMessage) {
+    toast('Sending\u2026');
+    promise.then(function () { toast(okMessage); }).catch(function (e) {
+      $('#toast').hidden = true;
+      ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
+    });
+  }
+
+  /* The password screen. */
+  var appStarted = false;
+  function gate(mode, message) {
+    var rec = accessRecord(), h;
+    document.body.classList.add('locked');
+    $('#gate').hidden = false;
+    $('#gate').setAttribute('data-mode', mode);
+    var err = $('#gate-err');
+    err.hidden = !message; err.textContent = message || '';
+    if (mode === 'unlock') {
+      $('#gate-title').textContent = 'Bulletin builder';
+      h = '<label class="f"><span class="f-l">Password</span><input type="password" id="gate-pw" autocomplete="current-password"></label>';
+      $('#gate-go').textContent = 'Open the builder';
+      $('#gate-alt').hidden = false;
+      $('#gate-alt').textContent = 'Forgot the password? Set this device up again';
+    } else {
+      $('#gate-title').textContent = 'Set up this device';
+      if (TRIAL) {
+        h = '<p>On kingpres.com this screen also asks for an access token from GitHub, which is what lets the page post to the Bulletin page. That part is switched off in this trial.</p><p>Choose a password to see how the lock works.</p>';
+      } else {
+        h = '<p>This page is for whoever prepares the bulletin. To use it on this device, connect it to the church website once and choose a password.</p>' +
+          '<details><summary>How to get the access token from GitHub</summary><ol>' +
+          '<li>Sign in to github.com as the church\u2019s account.</li>' +
+          '<li>Click your profile picture, then Settings, then Developer settings.</li>' +
+          '<li>Under Personal access tokens, choose Fine-grained tokens, then Generate new token.</li>' +
+          '<li>Name it \u201cBulletin builder\u201d and choose an expiration.</li>' +
+          '<li>Under Repository access, choose Only select repositories and pick kingprcwebsite.</li>' +
+          '<li>Under Permissions, open Repository permissions and set Contents to Read and write.</li>' +
+          '<li>Click Generate token and copy it.</li></ol></details>' +
+          '<label class="f"><span class="f-l">Access token from GitHub</span><input type="password" id="gate-token" autocomplete="off" autocapitalize="off" spellcheck="false"></label>';
+      }
+      h += '<label class="f"><span class="f-l">Choose a password for this page (8 characters or more)</span><input type="password" id="gate-pw" autocomplete="new-password"></label>' +
+        '<label class="f"><span class="f-l">Type the password again</span><input type="password" id="gate-pw2" autocomplete="new-password"></label>' +
+        (TRIAL ? '' : '<p class="gate-small">The token stays on this device, locked with your password. It is sent to GitHub and nowhere else.</p>');
+      $('#gate-go').textContent = TRIAL ? 'Set the password' : 'Connect and open the builder';
+      $('#gate-alt').hidden = !rec;
+      $('#gate-alt').textContent = 'Back to the password screen';
+    }
+    $('#gate-body').innerHTML = h;
+    var first = $('#gate-body input');
+    if (first) { try { first.focus(); } catch (e) {} }
+  }
+  function gateError(msg) {
+    var err = $('#gate-err');
+    err.textContent = msg; err.hidden = false;
+    $('#gate-go').disabled = false;
+  }
+  function enter(tok) {
+    token = tok;
+    $('#gate').hidden = true;
+    $('#gate-body').innerHTML = '';
+    document.body.classList.remove('locked');
+    if (!appStarted) { appStarted = true; start(); } else { renderPreview(); }
+  }
+  function onGateSubmit(e) {
+    e.preventDefault();
+    var mode = $('#gate').getAttribute('data-mode'), pw = ($('#gate-pw') || {}).value || '';
+    $('#gate-err').hidden = true;
+    if (mode === 'unlock') {
+      if (!pw) return gateError('Type the password.');
+      $('#gate-go').disabled = true;
+      return unseal(accessRecord(), pw).then(function (tok) { $('#gate-go').disabled = false; enter(tok); })
+        .catch(function () { gateError('That password is not right.'); });
+    }
+    var tok = TRIAL ? 'trial' : (($('#gate-token') || {}).value || '').trim();
+    if (!tok) return gateError('Paste the access token from GitHub.');
+    if (pw.length < 8) return gateError('Choose a password of 8 characters or more.');
+    if (pw !== (($('#gate-pw2') || {}).value || '')) return gateError('The two passwords do not match.');
+    $('#gate-go').disabled = true;
+    var check = TRIAL ? Promise.resolve() : gh('GET', API, null, tok).then(function (r) {
+      if (r.status === 401) throw new Error('GitHub did not accept that token. Copy it again, or generate a new one.');
+      if (r.status !== 200) throw new Error('That token cannot see the kingprcwebsite repository. Check step 5.');
+      return r.json().then(function (j) {
+        if (j && j.permissions && j.permissions.push === false) throw new Error('That token can read the website but not change it. Set Contents to Read and write (step 6).');
+      });
+    }, function () { throw new Error('GitHub could not be reached. Check the connection and try again.'); });
+    check.then(function () { return seal(tok, pw); }).then(function (rec) {
+      try { localStorage.setItem(ACCESS_KEY, JSON.stringify(rec)); } catch (err) {
+        if (!TRIAL) throw new Error('This browser would not save the setup. Private browsing can cause that.');
+      }
+      $('#gate-go').disabled = false;
+      enter(tok);
+    }).catch(function (err) { gateError(err && err.message ? err.message : 'That did not work. Try again.'); });
   }
 
   /* ---------- Changes ---------- */
@@ -837,6 +1053,25 @@
       var go = function () { printing = true; renderPreview(); window.print(); };
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
       return;
+    }
+    if (act === 'publish') {
+      if (TRIAL) {
+        return ask('Publishing is switched off in the trial', '<p>This trial copy runs inside Claude, which does not let a page reach the church website. On kingpres.com this button posts the cover, the order of worship and the back page to the Bulletin page.</p>', 'OK', null, false);
+      }
+      return ask('Publish the bulletin for ' + longDate(state.date) + '?',
+        '<p>It replaces whatever is on the Bulletin page now, and anyone can read it. It shows on the website within a couple of minutes.</p>',
+        'Publish', function () { sending(publishNow(), 'Published. It shows on the Bulletin page within a couple of minutes.'); });
+    }
+    if (act === 'unpublish') {
+      if (TRIAL) return ask('Switched off in the trial', '<p>On kingpres.com this removes the bulletin from the Bulletin page.</p>', 'OK', null, false);
+      return ask('Take the bulletin off the website?', '<p>The Bulletin page goes back to its plain message until you publish again.</p>', 'Take it down',
+        function () { sending(unpublishNow(), 'The bulletin is off the website. It disappears within a couple of minutes.'); });
+    }
+    if (act === 'access-reset') {
+      return ask('Change the password on this device?', '<p>You will set this device up again' + (TRIAL ? '' : ', which needs an access token from GitHub') + '. Your bulletin and saved weeks stay as they are.</p>', 'Set it up again', function () {
+        try { localStorage.removeItem(ACCESS_KEY); } catch (e) {}
+        token = null; gate('setup');
+      });
     }
     if (act === 'week-open') {
       var w = state.archive.filter(function (x) { return x.date === b.getAttribute('data-date'); })[0];
@@ -997,8 +1232,22 @@
     window.addEventListener('afterprint', donePrinting);
     window.addEventListener('focus', function () { setTimeout(donePrinting, 400); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitPanels(); });
-    $$('#sheets img').forEach(function (im) { if (!im.complete) im.addEventListener('load', fitPanels, { once: true }); });
+    $$('#sheets img').forEach(function (im) { if (!im.complete) im.addEventListener('load', function () { fitPanels(); }, { once: true }); });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  function boot() {
+    $('#gate-form').addEventListener('submit', onGateSubmit);
+    $('#gate-alt').addEventListener('click', function () {
+      if ($('#gate').getAttribute('data-mode') === 'unlock') gate('setup'); else gate('unlock');
+    });
+    if (!(window.crypto && crypto.subtle)) {
+      $('#gate').hidden = false;
+      $('#gate-title').textContent = 'Bulletin builder';
+      $('#gate-body').innerHTML = '<p>This browser cannot lock the page with a password. Open it in a current browser at an address that starts with https.</p>';
+      $('#gate-go').hidden = true;
+      return;
+    }
+    gate(accessRecord() ? 'unlock' : 'setup');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
