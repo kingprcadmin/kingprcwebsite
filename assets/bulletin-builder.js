@@ -205,6 +205,7 @@
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { storageOK = false; }
     if (raw) return normalize(raw);
+    if (access.state) return normalize(access.state);
     var s = freshState();
     var seed = window.BULLETIN_SEED;   // only present in the trial copy: last week's bulletin, to try things with
     if (seed && typeof seed === 'object') {
@@ -425,18 +426,17 @@
       '<p class="hint">Printed on the back page. Give an announcement a first line of its own and that line prints as its heading. Leave this empty and the section is left out.</p></section>';
   }
   function secPublish() {
-    var p = state.published, when = '';
-    if (p && p.at) {
-      var d = new Date(p.at);
-      if (!isNaN(d)) when = ' on ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    }
-    var status = p ? 'The bulletin for ' + longDate(p.date) + ' was published from this device' + when + '.' : 'Nothing has been published from this device yet.';
+    var status, live = sitePublished;
+    if (TRIAL) status = 'Publishing is switched off in this trial copy.';
+    else if (live === undefined) status = 'Checking what is on the Bulletin page\u2026';
+    else if (!live) status = 'Nothing is on the Bulletin page right now.';
+    else status = 'On the Bulletin page now: the bulletin' + (live.date ? ' for ' + longDate(live.date) : '') + '.';
     return '<section class="sec"><h2>Bulletin page</h2><p class="hint" style="margin:0 0 10px">' + esc(status) + '</p>' +
       '<div class="btn-row" style="margin-top:0"><button type="button" class="btn btn-solid" data-act="publish">Publish this bulletin</button>' +
-      (TRIAL ? '' : '<a class="btn btn-line" href="' + SITE.page + '" target="_blank" rel="noopener">Open the Bulletin page</a>') + '</div>' +
-      '<p class="hint">Publishing puts the cover, the order of worship and the back page on the website\u2019s Bulletin page for anyone to read, including any phone numbers and email addresses on the back page. The notes page is left out.</p>' +
-      '<div class="btn-row"><button type="button" class="btn btn-line btn-small btn-danger" data-act="unpublish">Take the bulletin off the website</button>' +
-      '<button type="button" class="btn btn-line btn-small" data-act="access-reset">Change the password on this device</button></div></section>';
+      '<button type="button" class="btn btn-line btn-danger" data-act="unpublish"' + (!TRIAL && live === null ? ' disabled' : '') + '>Unpublish</button></div>' +
+      '<p class="hint">Publishing puts the cover, the order of worship and the back page on the website\u2019s Bulletin page for anyone to read, including any phone numbers and email addresses on the back page. Unpublishing takes it off again; the saved copy under Past bulletins stays.</p>' +
+      '<div class="btn-row">' + (TRIAL ? '' : '<a class="btn btn-line btn-small" href="' + SITE.page + '" target="_blank" rel="noopener">Open the Bulletin page</a>') +
+      '<button type="button" class="btn btn-line btn-small" data-act="password-change">Change the password</button></div></section>';
   }
   function secRecord() {
     var n = Object.keys(localWeeks()).length;
@@ -497,28 +497,52 @@
     w.services.forEach(function (s) { if (s.on) s.items.forEach(function (it) { if (it.type === 'sermon' && it.title && !sermon) sermon = it.title; }); });
     return (bits.length ? 'Psalms ' + bits.join(', ') : 'No psalms chosen') + (sermon ? ' \u00b7 \u201c' + sermon + '\u201d' : '');
   }
+  function secPast() {
+    var dates = pastDates(), rec = {}, shown = ui.allPast ? dates : dates.slice(0, 6);
+    allWeeks().forEach(function (w) { rec[w.date] = w; });
+    var summary = function (d) {
+      var local = localPast(d);
+      if (local) return weekSummary(local);
+      var w = rec[d], bits = [], sermon = '';
+      if (!w) return '';
+      w.services.forEach(function (sv) {
+        sv.psalms.forEach(function (x) { bits.push((x.ref || '').replace(/^Psalm /, '')); });
+        sv.sermons.forEach(function (x) { if (x.title && !sermon) sermon = x.title; });
+      });
+      return (bits.length ? 'Psalms ' + bits.join(', ') : 'No psalms chosen') + (sermon ? ' \u00b7 \u201c' + sermon + '\u201d' : '');
+    };
+    var h = '<section class="sec"><h2>Past bulletins</h2>';
+    if (!dates.length) {
+      h += '<p class="hint" style="margin:0">A copy of each bulletin is kept here when you publish it or start the next week\u2019s. ' +
+        (TRIAL ? 'In this trial they are kept in this copy only.' : 'They are kept on the website, so they are the same on every device.') + '</p>';
+    } else {
+      h += '<ul class="saved">' + shown.map(function (d) {
+        return '<li><div><b>' + esc(longDate(d)) + '</b><small>' + esc(summary(d)) + '</small></div>' +
+          '<button type="button" class="btn btn-line btn-small" data-act="past-view" data-date="' + d + '">View</button>' +
+          '<button type="button" class="btn btn-line btn-small" data-act="past-edit" data-date="' + d + '">Edit</button>' +
+          '<button type="button" class="btn btn-line btn-small btn-danger" data-act="past-delete" data-date="' + d + '">Delete</button></li>';
+      }).join('') + '</ul>';
+      if (dates.length > shown.length) h += '<button type="button" class="btn btn-line btn-small" data-act="past-all">Show all ' + dates.length + '</button>';
+      h += '<p class="hint">' + (TRIAL ? 'In this trial these are kept in this copy only. On kingpres.com they are kept on the website.' : 'Kept on the website, so they are the same on every device.') + '</p>';
+    }
+    return h + '</section>';
+  }
   function secSaved() {
-    var weeks = state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    var h = weeks.length ? '<ul class="saved">' + weeks.map(function (w) {
-      return '<li><div><b>' + esc(longDate(w.date)) + '</b><small>' + esc(weekSummary(w)) + '</small></div>' +
-        '<button type="button" class="btn btn-line btn-small" data-act="week-open" data-date="' + w.date + '">Open</button>' +
-        '<button type="button" class="btn btn-line btn-small btn-danger" data-act="week-delete" data-date="' + w.date + '">Delete</button></li>';
-    }).join('') + '</ul>' : '<p class="hint" style="margin:0 0 12px">Each time you start a new week, the bulletin you were working on is kept here. Its psalms and tunes then show as \u201clast sung\u201d when you choose them again.</p>';
-    h += '<p class="hint">Everything is kept in this browser on this device' + (storageOK ? '' : ' (this browser is not allowing it to be saved right now)') + '.' +
-      (TRIAL ? ' Backup files are switched off in this trial copy.' : ' Save a backup file to move it to another device or keep a copy.') + '</p>';
+    var h = '<p class="hint" style="margin-top:0">The bulletin you are working on and the church details are kept in this browser on this device' + (storageOK ? '' : ' (this browser is not allowing it to be saved right now)') + '.' +
+      (TRIAL ? ' Backup files are switched off in this trial copy.' : ' Save a backup file to keep a copy or to set up another device: on that device\u2019s setup screen, open the file and type this password.') + '</p>';
     if (!TRIAL) {
       h += '<div class="btn-row"><button type="button" class="btn btn-line btn-small" data-act="export">Save a backup file</button>' +
         '<button type="button" class="btn btn-line btn-small" data-act="import">Open a backup file</button></div>';
     }
     h += '<div class="btn-row"><button type="button" class="btn btn-line btn-small btn-danger" data-act="reset">Clear everything and start over</button></div>';
-    return details('saved', 'Saved weeks and backup', weeks.length ? String(weeks.length) : '', h);
+    return details('saved', 'Backup and reset', '', h);
   }
 
   function renderEditor(focusId) {
     var ed = $('#editor');
     var act = document.activeElement;
     var fid = focusId || (act && ed.contains(act) && act.getAttribute('data-fid'));
-    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secPublish() + secRecord() + secChurch() + secPrint() + secSaved();
+    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secPublish() + secPast() + secRecord() + secChurch() + secPrint() + secSaved();
     if (fid) {
       var t = ed.querySelector('[data-fid="' + fid + '"]');
       if (t) { try { t.focus({ preventScroll: !focusId }); } catch (e) { t.focus(); } }
@@ -753,7 +777,7 @@
     });
   }
   function seal(secret, password) {
-    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), rounds = 310000;
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), rounds = 600000;
     return keyFrom(password, salt, rounds).then(function (k) {
       return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, utf8(secret));
     }).then(function (ct) { return { v: 1, rounds: rounds, salt: b64(salt), iv: b64(iv), ct: b64(ct) }; });
@@ -763,11 +787,22 @@
       return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(rec.iv) }, k, unb64(rec.ct));
     }).then(function (pt) { return new TextDecoder().decode(pt); });
   }
-  function accessRecord() {
-    try {
-      var r = JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null');
-      return r && r.salt && r.iv && r.ct && r.rounds ? r : null;
-    } catch (e) { return null; }
+  /* The access token, locked with the password, is kept on this device only. A backup file carries the locked
+     copy to another device, where the same password opens it. */
+  var access = { rec: null, state: null };
+  function validAccess(r) {
+    return r && r.salt && r.iv && r.ct && r.rounds ? { v: 1, rounds: +r.rounds, salt: String(r.salt), iv: String(r.iv), ct: String(r.ct) } : null;
+  }
+  function localAccess() {
+    try { return validAccess(JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null')); } catch (e) { return null; }
+  }
+  function keepAccess(rec) { try { localStorage.setItem(ACCESS_KEY, JSON.stringify(rec)); } catch (e) {} }
+  /* Changes to the website go one at a time. */
+  var ghQueue = Promise.resolve();
+  function queued(fn) {
+    var p = ghQueue.then(fn, fn);
+    ghQueue = p.catch(function () {});
+    return p;
   }
   function gh(method, url, body, tok) {
     return fetch(url, {
@@ -777,7 +812,7 @@
     });
   }
   function ghProblem(status) {
-    if (status === 401) return 'GitHub did not accept the access token. It may have expired or been deleted. Use \u201cChange the password on this device\u201d to enter a new one.';
+    if (status === 401) return 'GitHub did not accept the access token. It may have expired or been deleted. Reload the page and choose \u201cset up again\u201d on the password screen to enter a new one.';
     if (status === 403 || status === 404) return 'The access token is not allowed to change the website. It needs \u201cContents: Read and write\u201d on the kingprcwebsite repository.';
     if (status === 409 || status === 422) return 'The Bulletin page changed while this was being sent. Try again.';
     return 'GitHub answered with an error (' + status + '). Try again in a minute.';
@@ -795,6 +830,7 @@
     box.innerHTML = '';
     return out;
   }
+  var sitePublished;   // undefined: not checked yet; null: nothing published; otherwise { date }
   function currentFile() {
     var url = API + '/contents/' + SITE.path;
     return gh('GET', url + '?ref=' + SITE.branch).then(function (r) {
@@ -803,20 +839,33 @@
       return ghFail(r.status);
     });
   }
+  function checkPublished() {
+    return currentFile().then(function (cur) {
+      sitePublished = null;
+      if (cur) {
+        try { var d = JSON.parse(new TextDecoder().decode(unb64(String(cur.content || '').replace(/\s/g, '')))); sitePublished = { date: parseDate(d.date) ? d.date : '' }; }
+        catch (e) { sitePublished = { date: '' }; }
+      }
+    });
+  }
+  function thisWeek() { return { date: state.date, services: clone(state.services), announcements: state.announcements }; }
   function publishNow() {
     var payload = { v: 1, date: state.date, title: 'Lord\u2019s Day, ' + longDate(state.date), published: new Date().toISOString(), ink: state.ink, panels: webPanels() };
+    var week = thisWeek();
     return currentFile().then(function (cur) {
       var body = { message: 'Bulletin for ' + longDate(state.date), content: b64(utf8(JSON.stringify(payload, null, 1))), branch: SITE.branch };
       if (cur && cur.sha) body.sha = cur.sha;
       return gh('PUT', API + '/contents/' + SITE.path, body);
     }).then(function (r) {
       if (r.status !== 200 && r.status !== 201) return ghFail(r.status);
-      state.published = { date: state.date, at: payload.published };
+      state.published = { date: week.date, at: payload.published };
+      sitePublished = { date: week.date };
       changed(true);
       var extra = {};
-      extra[state.date] = recordEntry(state.date, state.services);
-      return syncRecord(extra, [state.date]).catch(function () {
-        var e = new Error('The bulletin is published, but the record of sermons and psalms could not be updated. It will catch up the next time you publish.');
+      extra[week.date] = recordEntry(week.date, week.services);
+      return syncRecord(extra, [week.date]).then(function () { return syncArchive(week, true); }).then(function () { renderEditor(); }, function () {
+        renderEditor();
+        var e = new Error('The bulletin is published, but its saved copy or the record of sermons and psalms could not be updated. They will catch up the next time you publish.');
         e.friendly = true; throw e;
       });
     });
@@ -824,16 +873,154 @@
   function unpublishNow() {
     return currentFile().then(function (cur) {
       if (!cur) return null;
-      return gh('DELETE', API + '/contents/' + SITE.path, { message: 'Take the bulletin off the Bulletin page', sha: cur.sha, branch: SITE.branch });
+      return gh('DELETE', API + '/contents/' + SITE.path, { message: 'Unpublish the bulletin', sha: cur.sha, branch: SITE.branch });
     }).then(function (r) {
       if (r && r.status !== 200) return ghFail(r.status);
       state.published = null;
+      sitePublished = null;
       changed(true);
     });
   }
-  function sending(promise, okMessage) {
+
+  /* ---------- Past bulletins ----------
+     A copy of each bulletin (its pages and its editable contents) is kept in bulletin/archive/ on the website
+     when it is published or when the next week is started. */
+
+  var ARCHIVE_DIR = 'bulletin/archive';
+  var siteArchive = null;   // date -> file id, as last listed from the website
+
+  function listArchive() {
+    return gh('GET', API + '/contents/' + ARCHIVE_DIR + '?ref=' + SITE.branch).then(function (r) {
+      if (r.status === 404) return {};
+      if (r.status !== 200) return ghFail(r.status);
+      return r.json().then(function (arr) {
+        var map = {};
+        (Array.isArray(arr) ? arr : []).forEach(function (f) { var m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec((f && f.name) || ''); if (m) map[m[1]] = f.sha; });
+        return map;
+      });
+    });
+  }
+  /* Run something as though `week` were the bulletin being edited (to draw its pages). */
+  function withWeek(week, fn) {
+    var keep = { date: state.date, services: state.services, announcements: state.announcements };
+    state.date = week.date; state.services = week.services; state.announcements = week.announcements || '';
+    try { return fn(); } finally { state.date = keep.date; state.services = keep.services; state.announcements = keep.announcements; }
+  }
+  function putArchive(week, sha) {
+    var text = withWeek(week, function () {
+      return JSON.stringify({ v: 1, date: week.date, title: 'Lord\u2019s Day, ' + longDate(week.date), saved: new Date().toISOString(), ink: state.ink, panels: webPanels(),
+        week: { date: week.date, services: week.services, announcements: week.announcements || '' } }, null, 1);
+    });
+    var body = { message: 'Save the bulletin for ' + longDate(week.date), content: b64(utf8(text)), branch: SITE.branch };
+    if (sha) body.sha = sha;
+    return gh('PUT', API + '/contents/' + ARCHIVE_DIR + '/' + week.date + '.json', body).then(function (r) {
+      if (r.status !== 200 && r.status !== 201) return ghFail(r.status);
+      siteArchive[week.date] = 'saved';
+    });
+  }
+  /* Save `fresh` (replacing any copy when `replace` is set) and any weeks kept on this device that the website lacks. */
+  function syncArchive(fresh, replace) {
+    if (TRIAL || !token) return Promise.resolve();
+    return listArchive().then(function (map) {
+      siteArchive = map;
+      var todo = state.archive.filter(function (w) { return !map[w.date] && recordEntry(w.date, w.services) && !(fresh && w.date === fresh.date); });
+      if (fresh && (replace || !map[fresh.date]) && (replace || recordEntry(fresh.date, fresh.services))) todo.push(fresh);
+      return todo.reduce(function (p, w) { return p.then(function () { return putArchive(w, map[w.date] || null); }); }, Promise.resolve());
+    });
+  }
+  function readArchive(date) {
+    return gh('GET', API + '/contents/' + ARCHIVE_DIR + '/' + date + '.json?ref=' + SITE.branch).then(function (r) {
+      if (r.status !== 200) return ghFail(r.status);
+      return r.json().then(function (j) { return JSON.parse(new TextDecoder().decode(unb64(String(j.content || '').replace(/\s/g, '')))); });
+    });
+  }
+  function localPast(date) { return state.archive.filter(function (w) { return w.date === date; })[0] || null; }
+  /* A past bulletin's pages and editable contents: from the website when it is there, otherwise from this device. */
+  function pastBulletin(date) {
+    var local = localPast(date);
+    var fromLocal = function () {
+      if (!local) { var e = new Error('That bulletin could not be found.'); e.friendly = true; throw e; }
+      var wk = { date: local.date, services: cleanServices(clone(local.services), freshState().services), announcements: local.announcements || '' };
+      return { week: wk, panels: withWeek(wk, webPanels), ink: state.ink };
+    };
+    if (TRIAL || !token || !(siteArchive && siteArchive[date])) return Promise.resolve().then(fromLocal);
+    return readArchive(date).then(function (d) {
+      var w = d && d.week && typeof d.week === 'object' ? d.week : {};
+      return { week: { date: date, services: cleanServices(w.services, freshState().services), announcements: str(w.announcements, '') },
+        panels: Array.isArray(d.panels) ? d.panels.filter(function (x) { return typeof x === 'string'; }) : [], ink: d.ink === 'color' ? 'color' : 'black' };
+    }).catch(function (err) { if (local) return fromLocal(); throw err; });
+  }
+  function pastDates() {
+    var seen = {};
+    state.archive.forEach(function (w) { seen[w.date] = true; });
+    Object.keys(siteArchive || {}).forEach(function (d) { seen[d] = true; });
+    return Object.keys(seen).filter(function (d) { return d !== state.date || !!(siteArchive && siteArchive[d]); }).sort().reverse();
+  }
+  function deletePast(date) {
+    state.archive = state.archive.filter(function (w) { return w.date !== date; });
+    changed(true);
+    if (TRIAL || !token) return Promise.resolve();
+    return listArchive().then(function (map) {
+      siteArchive = map;
+      if (!map[date]) return;
+      return gh('DELETE', API + '/contents/' + ARCHIVE_DIR + '/' + date + '.json', { message: 'Delete the saved bulletin for ' + longDate(date), sha: map[date], branch: SITE.branch }).then(function (r) {
+        if (r.status !== 200) return ghFail(r.status);
+        delete siteArchive[date];
+      });
+    });
+  }
+  var viewing = null;
+  function sizeViewer() {
+    var box = $('#viewer-pages'), w = box.clientWidth, page = 5.5 * 96;
+    var sc = w >= 760 ? (w - 24) / (2 * page) : w / page;
+    box.style.setProperty('--s', String(Math.min(1, Math.floor(sc * 1000) / 1000)));
+  }
+  function viewPast(date) {
+    toast('Opening\u2026');
+    pastBulletin(date).then(function (x) {
+      $('#toast').hidden = true;
+      viewing = date;
+      $('#viewer-title').textContent = longDate(date);
+      var box = $('#viewer-pages');
+      box.className = 'sheets bulletin-pages' + (x.ink === 'color' ? ' ink-color' : '');
+      box.innerHTML = x.panels.map(function (html) { return '<div class="sheet-frame single"><div class="sheet">' + html + '</div></div>'; }).join('');
+      $('#viewer').hidden = false;
+      document.body.classList.add('record-open');
+      sizeViewer();
+    }).catch(function (e) {
+      $('#toast').hidden = true;
+      ask('That did not open', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
+    });
+  }
+  function closeViewer() { $('#viewer').hidden = true; $('#viewer-pages').innerHTML = ''; document.body.classList.remove('record-open'); viewing = null; }
+  function editPast(date) {
+    toast('Opening\u2026');
+    pastBulletin(date).then(function (x) {
+      if (recordEntry(state.date, state.services) && state.date !== date) archiveCurrent();
+      state.archive = state.archive.filter(function (w) { return w.date !== date; });
+      state.date = date; state.services = x.week.services; state.announcements = x.week.announcements;
+      ui.otherFor = null;
+      closeViewer();
+      changed(true);
+      toast('Opened ' + longDate(date) + ' in the editor.');
+    }).catch(function (e) {
+      $('#toast').hidden = true;
+      ask('That did not open', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
+    });
+  }
+  /* Read what the website holds, once the builder is open. */
+  function refreshFromSite() {
+    if (TRIAL || !token) return;
+    queued(function () {
+      return readRecord().then(function (rem) { siteRecord = rem.weeks; }).catch(function () {})
+        .then(function () { return listArchive().then(function (map) { siteArchive = map; }).catch(function () {}); })
+        .then(function () { return checkPublished().catch(function () {}); })
+        .then(function () { renderEditor(); });
+    });
+  }
+  function sending(job, okMessage) {
     toast('Sending\u2026');
-    promise.then(function () { toast(okMessage); }).catch(function (e) {
+    queued(job).then(function () { toast(okMessage); }).catch(function (e) {
       $('#toast').hidden = true;
       ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
     });
@@ -1047,43 +1234,46 @@
 
   /* The password screen. */
   var appStarted = false;
-  function gate(mode, message) {
-    var rec = accessRecord(), h;
+  var TOKEN_LINK = 'https://github.com/settings/personal-access-tokens/new?name=Bulletin+builder&description=Lets+the+bulletin+builder+post+to+the+church+website&target_name=' + SITE.owner + '&expires_in=none&contents=write';
+  function gate(mode, message, note) {
+    var h;
     document.body.classList.add('locked');
     $('#gate').hidden = false;
     $('#gate').setAttribute('data-mode', mode);
+    $('#gate-go').hidden = false; $('#gate-go').disabled = false;
     var err = $('#gate-err');
     err.hidden = !message; err.textContent = message || '';
     if (mode === 'unlock') {
       $('#gate-title').textContent = 'Bulletin builder';
-      h = '<label class="f"><span class="f-l">Password</span><input type="password" id="gate-pw" autocomplete="current-password"></label>';
+      h = (note ? '<p>' + esc(note) + '</p>' : '') + '<label class="f"><span class="f-l">Password</span><input type="password" id="gate-pw" autocomplete="current-password"></label>';
       $('#gate-go').textContent = 'Open the builder';
       $('#gate-alt').hidden = false;
-      $('#gate-alt').textContent = 'Forgot the password? Set this device up again';
+      $('#gate-alt').textContent = TRIAL ? 'Forgot the password? Set a new one' : 'Forgot the password, or the access token has expired? Set up again';
     } else {
-      $('#gate-title').textContent = 'Set up this device';
+      $('#gate-title').textContent = TRIAL ? 'Set a password' : 'Set up this device';
       if (TRIAL) {
-        h = '<p>On kingpres.com this screen also asks for an access token from GitHub, which is what lets the page post to the Bulletin page. That part is switched off in this trial.</p><p>Choose a password to see how the lock works.</p>';
+        h = '<p>On kingpres.com this screen also connects the device to the website, once. After that the password alone opens the builder there.</p><p>Choose a password to see how the lock works.</p>';
       } else {
-        h = '<p>This page is for whoever prepares the bulletin. To use it on this device, connect it to the church website once and choose a password.</p>' +
-          '<details><summary>How to get the access token from GitHub</summary><ol>' +
+        h = '<p>The builder needs permission to change the church website. Do this once on this device: paste an access token from the church\u2019s GitHub account and choose a password. After that, the password alone opens the builder here.</p>' +
+          '<p><button type="button" class="gate-link gate-file" id="gate-file-btn">Already set up on another device? Open its backup file instead</button></p>' +
+          '<ol>' +
           '<li>Sign in to github.com as the church\u2019s account.</li>' +
-          '<li>Click your profile picture, then Settings, then Developer settings.</li>' +
-          '<li>Under Personal access tokens, choose Fine-grained tokens, then Generate new token.</li>' +
-          '<li>Name it \u201cBulletin builder\u201d and choose an expiration.</li>' +
-          '<li>Under Repository access, choose Only select repositories and pick kingprcwebsite.</li>' +
-          '<li>Under Permissions, open Repository permissions and set Contents to Read and write.</li>' +
-          '<li>Click Generate token and copy it.</li></ol></details>' +
+          '<li><a href="' + TOKEN_LINK + '" target="_blank" rel="noopener">Open GitHub\u2019s new token page</a>. The name and the Contents permission are filled in.</li>' +
+          '<li>Under Repository access, choose \u201cOnly select repositories\u201d and pick kingprcwebsite.</li>' +
+          '<li>Check the expiration. \u201cNo expiration\u201d saves doing this again.</li>' +
+          '<li>Check that Contents says \u201cRead and write\u201d, then choose Generate token and copy it.</li></ol>' +
           '<label class="f"><span class="f-l">Access token from GitHub</span><input type="password" id="gate-token" autocomplete="off" autocapitalize="off" spellcheck="false"></label>';
       }
-      h += '<label class="f"><span class="f-l">Choose a password for this page (8 characters or more)</span><input type="password" id="gate-pw" autocomplete="new-password"></label>' +
+      h += '<label class="f"><span class="f-l">Choose a password (10 characters or more)</span><input type="password" id="gate-pw" autocomplete="new-password"></label>' +
         '<label class="f"><span class="f-l">Type the password again</span><input type="password" id="gate-pw2" autocomplete="new-password"></label>' +
         (TRIAL ? '' : '<p class="gate-small">The token stays on this device, locked with your password. It is sent to GitHub and nowhere else.</p>');
-      $('#gate-go').textContent = TRIAL ? 'Set the password' : 'Connect and open the builder';
-      $('#gate-alt').hidden = !rec;
+      $('#gate-go').textContent = TRIAL ? 'Set the password' : 'Finish setup';
+      $('#gate-alt').hidden = !access.rec;
       $('#gate-alt').textContent = 'Back to the password screen';
     }
     $('#gate-body').innerHTML = h;
+    var fb = $('#gate-file-btn');
+    if (fb) fb.addEventListener('click', function () { $('#gate-file').value = ''; $('#gate-file').click(); });
     var first = $('#gate-body input');
     if (first) { try { first.focus(); } catch (e) {} }
   }
@@ -1092,13 +1282,34 @@
     err.textContent = msg; err.hidden = false;
     $('#gate-go').disabled = false;
   }
+  /* A backup file from another device carries its locked access (and its church details). */
+  function onGateFile(e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var obj = null;
+      try { obj = JSON.parse(String(r.result)); } catch (err) { obj = null; }
+      var rec = obj && obj.app === 'kingprc-bulletin' ? validAccess(obj.access) : null;
+      if (!rec) return gateError('That file does not carry access from another device. Use a backup file saved from the builder after it was set up there.');
+      access.rec = rec;
+      access.state = obj.state || null;
+      gate('unlock', '', 'Type the password used on the other device.');
+    };
+    r.readAsText(f);
+  }
   function enter(tok) {
     token = tok;
     $('#gate').hidden = true;
     $('#gate-body').innerHTML = '';
     document.body.classList.remove('locked');
-    if (!appStarted) { appStarted = true; start(); } else { renderPreview(); }
-    if (!TRIAL) readRecord().then(function (rem) { siteRecord = rem.weeks; renderEditor(); }).catch(function () {});
+    if (!appStarted) { appStarted = true; start(); } else { renderEditor(); renderPreview(); }
+    refreshFromSite();
+  }
+  function passwordProblem(pw, again) {
+    if (pw.length < 10) return 'Choose a password of 10 characters or more.';
+    if (pw !== again) return 'The two passwords do not match.';
+    return '';
   }
   function onGateSubmit(e) {
     e.preventDefault();
@@ -1107,28 +1318,41 @@
     if (mode === 'unlock') {
       if (!pw) return gateError('Type the password.');
       $('#gate-go').disabled = true;
-      return unseal(accessRecord(), pw).then(function (tok) { $('#gate-go').disabled = false; enter(tok); })
+      return unseal(access.rec, pw).then(function (tok) { keepAccess(access.rec); enter(tok); })
         .catch(function () { gateError('That password is not right.'); });
     }
     var tok = TRIAL ? 'trial' : (($('#gate-token') || {}).value || '').trim();
     if (!tok) return gateError('Paste the access token from GitHub.');
-    if (pw.length < 8) return gateError('Choose a password of 8 characters or more.');
-    if (pw !== (($('#gate-pw2') || {}).value || '')) return gateError('The two passwords do not match.');
+    var bad = passwordProblem(pw, ($('#gate-pw2') || {}).value || '');
+    if (bad) return gateError(bad);
     $('#gate-go').disabled = true;
     var check = TRIAL ? Promise.resolve() : gh('GET', API, null, tok).then(function (r) {
       if (r.status === 401) throw new Error('GitHub did not accept that token. Copy it again, or generate a new one.');
-      if (r.status !== 200) throw new Error('That token cannot see the kingprcwebsite repository. Check step 5.');
+      if (r.status !== 200) throw new Error('That token cannot see the kingprcwebsite repository. Check step 3.');
       return r.json().then(function (j) {
-        if (j && j.permissions && j.permissions.push === false) throw new Error('That token can read the website but not change it. Set Contents to Read and write (step 6).');
+        if (j && j.permissions && j.permissions.push === false) throw new Error('That token can read the website but not change it. Contents must say \u201cRead and write\u201d (step 5).');
       });
     }, function () { throw new Error('GitHub could not be reached. Check the connection and try again.'); });
     check.then(function () { return seal(tok, pw); }).then(function (rec) {
+      access.rec = rec;
       try { localStorage.setItem(ACCESS_KEY, JSON.stringify(rec)); } catch (err) {
         if (!TRIAL) throw new Error('This browser would not save the setup. Private browsing can cause that.');
       }
-      $('#gate-go').disabled = false;
       enter(tok);
     }).catch(function (err) { gateError(err && err.message ? err.message : 'That did not work. Try again.'); });
+  }
+  function changePassword(message) {
+    ask('Change the password',
+      '<p>The new password replaces the old one on this device.' + (TRIAL ? '' : ' Other devices keep theirs until you change it there, or open a new backup file from this one.') + '</p>' +
+      '<label class="f"><span class="f-l">New password (10 characters or more)</span><input type="password" id="np1" autocomplete="new-password"></label>' +
+      '<label class="f"><span class="f-l">Type it again</span><input type="password" id="np2" autocomplete="new-password"></label>' +
+      (message ? '<p class="gate-err">' + esc(message) + '</p>' : ''),
+      'Change the password', function (d) {
+        var a = $('#np1', d).value, bad = passwordProblem(a, $('#np2', d).value);
+        if (bad) return setTimeout(function () { changePassword(bad); }, 0);
+        seal(token || 'trial', a).then(function (rec) { access.rec = rec; keepAccess(rec); toast('The password is changed.'); })
+          .catch(function () { toast('The password could not be changed.'); });
+      });
   }
 
   /* ---------- Changes ---------- */
@@ -1222,7 +1446,10 @@
   function startNextWeek(keepAnn) {
     archiveCurrent();
     var finished = state.date;
-    syncRecord({}, [finished]).catch(function () {});   // best effort; it catches up at the next publish
+    var done = localPast(finished);
+    queued(function () {   // best effort; anything missed catches up at the next publish
+      return syncRecord({}, [finished]).catch(function () {}).then(function () { return done ? syncArchive(clone(done), true) : null; }).catch(function () {}).then(function () { renderEditor(); });
+    });
     state.date = addDays(state.date, 7);
     state.services.forEach(function (s) {
       s.items.forEach(function (it) {
@@ -1237,7 +1464,7 @@
     changed(true);
     $('#editor').scrollTop = 0;
     if (window.scrollTo) window.scrollTo(0, 0);
-    toast('Ready for ' + longDate(state.date) + '. Last week is under Saved weeks.');
+    toast('Ready for ' + longDate(state.date) + '. Last week is under Past bulletins.');
   }
 
   function saveFile(name, text, type) {
@@ -1266,7 +1493,7 @@
     if (act === 'next-week') {
       var next = longDate(addDays(state.date, 7));
       return ask('Start ' + next + '?',
-        '<p>The order of worship stays as it is. The psalms, tunes, readings and sermon are cleared, and this week\u2019s bulletin is kept under Saved weeks.</p>' +
+        '<p>The order of worship stays as it is. The psalms, tunes, readings and sermon are cleared, and this week\u2019s bulletin is kept under Past bulletins.</p>' +
         '<label class="check"><input type="checkbox" id="keep-ann" checked> Keep the announcements</label>',
         'Start next week', function (d) { startNextWeek($('#keep-ann', d).checked); });
     }
@@ -1284,25 +1511,38 @@
       }
       return ask('Publish the bulletin for ' + longDate(state.date) + '?',
         '<p>It replaces whatever is on the Bulletin page now, and anyone can read it. It shows on the website within a couple of minutes.</p>',
-        'Publish', function () { sending(publishNow(), 'Published. It shows on the Bulletin page within a couple of minutes.'); });
+        'Publish', function () { sending(publishNow, 'Published. It shows on the Bulletin page within a couple of minutes.'); });
     }
     if (act === 'unpublish') {
-      if (TRIAL) return ask('Switched off in the trial', '<p>On kingpres.com this removes the bulletin from the Bulletin page.</p>', 'OK', null, false);
-      return ask('Take the bulletin off the website?', '<p>The Bulletin page goes back to its plain message until you publish again.</p>', 'Take it down',
-        function () { sending(unpublishNow(), 'The bulletin is off the website. It disappears within a couple of minutes.'); });
+      if (TRIAL) return ask('Switched off in the trial', '<p>On kingpres.com this takes the bulletin off the Bulletin page.</p>', 'OK', null, false);
+      return ask('Unpublish the bulletin?', '<p>The Bulletin page goes back to its plain message until you publish again. The saved copy under Past bulletins stays.</p>', 'Unpublish',
+        function () { sending(unpublishNow, 'Unpublished. It leaves the Bulletin page within a couple of minutes.'); });
     }
-    if (act === 'access-reset') {
-      return ask('Change the password on this device?', '<p>You will set this device up again' + (TRIAL ? '' : ', which needs an access token from GitHub') + '. Your bulletin and saved weeks stay as they are.</p>', 'Set it up again', function () {
-        try { localStorage.removeItem(ACCESS_KEY); } catch (e) {}
-        token = null; gate('setup');
+    if (act === 'password-change') return changePassword();
+    if (act === 'past-all') { ui.allPast = true; return renderEditor(); }
+    if (act === 'past-view') return viewPast(b.getAttribute('data-date'));
+    if (act === 'viewer-close') return closeViewer();
+    if (act === 'past-edit') {
+      var pd = b.getAttribute('data-date') || viewing;
+      if (!pd) return;
+      return ask('Open ' + longDate(pd) + ' in the editor?', '<p>You can change it, print it or publish it again. The bulletin you are working on now is kept under Past bulletins first.</p>', 'Open it', function () { editPast(pd); });
+    }
+    if (act === 'past-delete') {
+      var dd = b.getAttribute('data-date');
+      return ask('Delete the bulletin for ' + longDate(dd) + '?', '<p>The saved copy is removed' + (TRIAL ? '' : ' from the website and this device') + ' and cannot be brought back.' + (TRIAL ? '' : ' Its sermon and psalms stay in the record.') + '</p>', 'Delete it', function () {
+        toast('Deleting\u2026');
+        queued(function () { return deletePast(dd); }).then(function () { renderEditor(); toast('Deleted.'); }).catch(function (e) {
+          renderEditor(); $('#toast').hidden = true;
+          ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
+        });
       });
     }
     if (act === 'record-open') return openRecord();
     if (act === 'record-close') { $('#record').hidden = true; document.body.classList.remove('record-open'); return; }
     if (act === 'record-remove') {
       var rd = b.getAttribute('data-date');
-      return ask('Remove ' + longDate(rd) + ' from the record?', '<p>Its sermon, psalms and tunes are taken out of the record' + (TRIAL ? '' : ' on the website') + ', and the saved week is deleted from this device. It cannot be brought back.</p>', 'Remove it', function () {
-        removeFromRecord(rd).then(function () { renderRecord(); toast('Removed from the record.'); }).catch(function (e) {
+      return ask('Remove ' + longDate(rd) + ' from the record?', '<p>Its sermon, psalms and tunes are taken out of the record' + (TRIAL ? ', and its saved copy is deleted' : ' on the website. Its saved copy under Past bulletins stays') + '. This cannot be undone.</p>', 'Remove it', function () {
+        queued(function () { return removeFromRecord(rd); }).then(function () { renderRecord(); toast('Removed from the record.'); }).catch(function (e) {
           renderRecord();
           ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
         });
@@ -1317,24 +1557,8 @@
       }
       return;
     }
-    if (act === 'week-open') {
-      var w = state.archive.filter(function (x) { return x.date === b.getAttribute('data-date'); })[0];
-      if (!w) return;
-      return ask('Open ' + longDate(w.date) + '?', '<p>The bulletin you are working on now is kept under Saved weeks first.</p>', 'Open it', function () {
-        archiveCurrent();
-        state.date = w.date; state.services = cleanServices(clone(w.services), freshState().services); state.announcements = w.announcements || '';
-        state.archive = state.archive.filter(function (x) { return x.date !== w.date; });
-        ui.otherFor = null; changed(true); toast('Opened ' + longDate(w.date) + '.');
-      });
-    }
-    if (act === 'week-delete') {
-      var dt = b.getAttribute('data-date');
-      return ask('Delete ' + longDate(dt) + '?', '<p>This removes that saved week from this device. It cannot be brought back.</p>', 'Delete it', function () {
-        state.archive = state.archive.filter(function (x) { return x.date !== dt; }); changed(true);
-      });
-    }
     if (act === 'export') {
-      saveFile('king-prc-bulletin-backup-' + state.date + '.json', JSON.stringify({ app: 'kingprc-bulletin', v: 1, saved: new Date().toISOString(), state: state }, null, 1));
+      saveFile('king-prc-bulletin-backup-' + state.date + '.json', JSON.stringify({ app: 'kingprc-bulletin', v: 1, saved: new Date().toISOString(), state: state, access: localAccess() }, null, 1));
       return;
     }
     if (act === 'import') { $('#import-file').value = ''; $('#import-file').click(); return; }
@@ -1475,6 +1699,7 @@
     var donePrinting = function () { if (printing) { printing = false; renderPreview(); } };
     window.addEventListener('beforeprint', function () { printing = true; renderPreview(); });
     window.addEventListener('afterprint', donePrinting);
+    window.addEventListener('resize', function () { if (!$('#viewer').hidden) sizeViewer(); });
     window.addEventListener('focus', function () { setTimeout(donePrinting, 400); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitPanels(); });
     $$('#sheets img').forEach(function (im) { if (!im.complete) im.addEventListener('load', function () { fitPanels(); }, { once: true }); });
@@ -1482,6 +1707,7 @@
 
   function boot() {
     $('#gate-form').addEventListener('submit', onGateSubmit);
+    $('#gate-file').addEventListener('change', onGateFile);
     $('#gate-alt').addEventListener('click', function () {
       if ($('#gate').getAttribute('data-mode') === 'unlock') gate('setup'); else gate('unlock');
     });
@@ -1492,7 +1718,8 @@
       $('#gate-go').hidden = true;
       return;
     }
-    gate(accessRecord() ? 'unlock' : 'setup');
+    access.rec = localAccess();
+    gate(access.rec ? 'unlock' : 'setup');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

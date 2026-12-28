@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
-<link rel="stylesheet" href="assets/bulletin-sheet.css?v=20261227d">
-<link rel="stylesheet" href="assets/bulletin-builder.css?v=20261227d">
+<link rel="stylesheet" href="assets/bulletin-sheet.css?v=20261227e">
+<link rel="stylesheet" href="assets/bulletin-builder.css?v=20261227e">
 </head>
 <body class="locked">
 
@@ -25,6 +25,7 @@
     <p class="gate-err" id="gate-err" role="alert" hidden></p>
     <button type="submit" class="btn btn-solid" id="gate-go"></button>
     <button type="button" class="gate-link" id="gate-alt" hidden></button>
+    <input type="file" id="gate-file" accept="application/json,.json" hidden>
   </form>
 </div>
 
@@ -69,13 +70,24 @@
   <div class="record-body" id="record-body"></div>
 </div>
 
+<div class="record viewer" id="viewer" role="dialog" aria-label="Past bulletin" hidden>
+  <header class="record-bar">
+    <h2 id="viewer-title"></h2>
+    <div class="bar-actions">
+      <button type="button" class="btn btn-gold" data-act="past-edit">Edit</button>
+      <button type="button" class="btn btn-quiet" data-act="viewer-close">Close</button>
+    </div>
+  </header>
+  <div class="viewer-body"><div id="viewer-pages" class="sheets bulletin-pages"></div></div>
+</div>
+
 <dialog id="dlg" class="dlg">
   <form method="dialog" id="dlg-form">
     <h2 id="dlg-title"></h2>
     <div id="dlg-body"></div>
     <div class="dlg-actions">
-      <button type="submit" value="cancel" class="btn btn-line" id="dlg-cancel">Cancel</button>
       <button type="submit" value="ok" class="btn btn-solid" id="dlg-ok">OK</button>
+      <button type="submit" value="cancel" class="btn btn-line" id="dlg-cancel">Cancel</button>
     </div>
   </form>
 </dialog>
@@ -86,7 +98,7 @@
 
 <noscript><p style="padding:24px">The bulletin builder needs JavaScript turned on.</p></noscript>
 
-<script src="assets/psalter-data.js?v=20261227d"></script>
-<script src="assets/bulletin-builder.js?v=20261227d"></script>
+<script src="assets/psalter-data.js?v=20261227e"></script>
+<script src="assets/bulletin-builder.js?v=20261227e"></script>
 </body>
 </html>

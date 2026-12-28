@@ -55,6 +55,7 @@ body.locked .bar, body.locked .tabs, body.locked .work, body.locked .record { di
 .gate-link[hidden] { display: none; }
 .gate-link { display: block; margin: 14px auto 0; border: 0; background: none; color: var(--plum); text-decoration: underline; cursor: pointer; font-size: 15px; }
 .gate-small { font-size: 14px; color: var(--muted); }
+.gate-file { margin: 0; text-align: left; }
 
 /* ---------- Top bar ---------- */
 
@@ -174,7 +175,7 @@ details.sec[open] > summary { margin-bottom: 14px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .row2 > * { min-width: 0; }
 
-input[type="text"], input[type="date"], select, textarea {
+input[type="text"], input[type="date"], input[type="password"], select, textarea {
   width: 100%;
   min-width: 0;
   background: #fff;
@@ -310,6 +311,10 @@ table.rec td:first-child, table.rec td:nth-child(3) { white-space: nowrap; }
 table.rec tr:last-child td { border-bottom: 0; }
 .rec-dl { margin-top: 18px; }
 
+.viewer-body { padding: 22px 16px 70px; max-width: 1120px; margin: 0 auto; }
+.viewer .record-bar h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gate-card a { color: var(--plum); }
+
 /* ---------- Dialog and toast ---------- */
 
 .dlg { border: 0; border-top: 3px solid var(--gold-rule); padding: 0; max-width: min(460px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); box-shadow: 0 24px 60px rgba(43, 29, 40, 0.4); }
@@ -317,7 +322,8 @@ table.rec tr:last-child td { border-bottom: 0; }
 .dlg form { padding: 22px 22px 18px; }
 .dlg h2 { font-family: var(--heading); font-weight: 600; font-size: 26px; color: var(--aub); margin-bottom: 10px; line-height: 1.15; }
 .dlg p { margin-bottom: 10px; }
-.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dlg-actions { display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 8px; margin-top: 16px; }
+.dlg .gate-err { margin: 4px 0 0; }
 
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
