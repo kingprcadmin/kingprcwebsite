@@ -205,7 +205,6 @@
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { storageOK = false; }
     if (raw) return normalize(raw);
-    if (access.state) return normalize(access.state);
     var s = freshState();
     var seed = window.BULLETIN_SEED;   // only present in the trial copy: last week's bulletin, to try things with
     if (seed && typeof seed === 'object') {
@@ -529,7 +528,7 @@
   }
   function secSaved() {
     var h = '<p class="hint" style="margin-top:0">The bulletin you are working on and the church details are kept in this browser on this device' + (storageOK ? '' : ' (this browser is not allowing it to be saved right now)') + '.' +
-      (TRIAL ? ' Backup files are switched off in this trial copy.' : ' Save a backup file to keep a copy or to set up another device: on that device\u2019s setup screen, open the file and type this password.') + '</p>';
+      (TRIAL ? ' Backup files are switched off in this trial copy.' : ' Save a backup file to move them to another device or keep a copy.') + '</p>';
     if (!TRIAL) {
       h += '<div class="btn-row"><button type="button" class="btn btn-line btn-small" data-act="export">Save a backup file</button>' +
         '<button type="button" class="btn btn-line btn-small" data-act="import">Open a backup file</button></div>';
@@ -787,9 +786,10 @@
       return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(rec.iv) }, k, unb64(rec.ct));
     }).then(function (pt) { return new TextDecoder().decode(pt); });
   }
-  /* The access token, locked with the password, is kept on this device only. A backup file carries the locked
-     copy to another device, where the same password opens it. */
-  var access = { rec: null, state: null };
+  /* The access token, locked with the password. One copy is kept on the website (bulletin/access.json) so the
+     same password works on every device; a copy is also kept on this device for when the website cannot be read. */
+  var ACCESS_PATH = 'bulletin/access.json';
+  var access = { rec: null };
   function validAccess(r) {
     return r && r.salt && r.iv && r.ct && r.rounds ? { v: 1, rounds: +r.rounds, salt: String(r.salt), iv: String(r.iv), ct: String(r.ct) } : null;
   }
@@ -797,6 +797,33 @@
     try { return validAccess(JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null')); } catch (e) { return null; }
   }
   function keepAccess(rec) { try { localStorage.setItem(ACCESS_KEY, JSON.stringify(rec)); } catch (e) {} }
+  /* Resolves the record on the website, null when there is none, or undefined when it could not be checked. */
+  function siteAccess() {
+    if (TRIAL) return Promise.resolve(null);
+    return fetch(API + '/contents/' + ACCESS_PATH + '?ref=' + SITE.branch, { cache: 'no-store', headers: { 'Accept': 'application/vnd.github+json' } }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('unreadable');
+      return r.json().then(function (j) { return validAccess(JSON.parse(atob(String(j.content || '').replace(/\s/g, '')))); });
+    }).catch(function () {
+      return fetch(ACCESS_PATH + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error('unreadable');
+        return r.json().then(validAccess);
+      });
+    }).catch(function () { return undefined; });
+  }
+  function putAccess(rec) {
+    var url = API + '/contents/' + ACCESS_PATH;
+    return gh('GET', url + '?ref=' + SITE.branch).then(function (r) {
+      if (r.status === 200) return r.json();
+      if (r.status === 404) return null;
+      return ghFail(r.status);
+    }).then(function (cur) {
+      var body = { message: 'Bulletin builder access', content: b64(utf8(JSON.stringify(rec))), branch: SITE.branch };
+      if (cur && cur.sha) body.sha = cur.sha;
+      return gh('PUT', url, body);
+    }).then(function (r) { if (r.status !== 200 && r.status !== 201) return ghFail(r.status); });
+  }
   /* Changes to the website go one at a time. */
   var ghQueue = Promise.resolve();
   function queued(fn) {
@@ -1235,7 +1262,7 @@
   /* The password screen. */
   var appStarted = false;
   var TOKEN_LINK = 'https://github.com/settings/personal-access-tokens/new?name=Bulletin+builder&description=Lets+the+bulletin+builder+post+to+the+church+website&target_name=' + SITE.owner + '&expires_in=none&contents=write';
-  function gate(mode, message, note) {
+  function gate(mode, message) {
     var h;
     document.body.classList.add('locked');
     $('#gate').hidden = false;
@@ -1243,19 +1270,24 @@
     $('#gate-go').hidden = false; $('#gate-go').disabled = false;
     var err = $('#gate-err');
     err.hidden = !message; err.textContent = message || '';
+    if (mode === 'wait') {
+      $('#gate-title').textContent = 'Bulletin builder';
+      $('#gate-body').innerHTML = '<p style="text-align:center">One moment\u2026</p>';
+      $('#gate-go').hidden = true; $('#gate-alt').hidden = true;
+      return;
+    }
     if (mode === 'unlock') {
       $('#gate-title').textContent = 'Bulletin builder';
-      h = (note ? '<p>' + esc(note) + '</p>' : '') + '<label class="f"><span class="f-l">Password</span><input type="password" id="gate-pw" autocomplete="current-password"></label>';
+      h = '<label class="f"><span class="f-l">Password</span><input type="password" id="gate-pw" autocomplete="current-password"></label>';
       $('#gate-go').textContent = 'Open the builder';
       $('#gate-alt').hidden = false;
       $('#gate-alt').textContent = TRIAL ? 'Forgot the password? Set a new one' : 'Forgot the password, or the access token has expired? Set up again';
     } else {
-      $('#gate-title').textContent = TRIAL ? 'Set a password' : 'Set up this device';
+      $('#gate-title').textContent = TRIAL ? 'Set a password' : 'One-time setup';
       if (TRIAL) {
-        h = '<p>On kingpres.com this screen also connects the device to the website, once. After that the password alone opens the builder there.</p><p>Choose a password to see how the lock works.</p>';
+        h = '<p>On kingpres.com the first person to open this page also connects it to the website, once. After that the password alone opens it on any device.</p><p>Choose a password to see how the lock works.</p>';
       } else {
-        h = '<p>The builder needs permission to change the church website. Do this once on this device: paste an access token from the church\u2019s GitHub account and choose a password. After that, the password alone opens the builder here.</p>' +
-          '<p><button type="button" class="gate-link gate-file" id="gate-file-btn">Already set up on another device? Open its backup file instead</button></p>' +
+        h = '<p>The builder needs permission to change the church website. This is done once: paste an access token from the church\u2019s GitHub account and choose a password. After that, the password alone opens the builder on any device.</p>' +
           '<ol>' +
           '<li>Sign in to github.com as the church\u2019s account.</li>' +
           '<li><a href="' + TOKEN_LINK + '" target="_blank" rel="noopener">Open GitHub\u2019s new token page</a>. The name and the Contents permission are filled in.</li>' +
@@ -1266,14 +1298,12 @@
       }
       h += '<label class="f"><span class="f-l">Choose a password (10 characters or more)</span><input type="password" id="gate-pw" autocomplete="new-password"></label>' +
         '<label class="f"><span class="f-l">Type the password again</span><input type="password" id="gate-pw2" autocomplete="new-password"></label>' +
-        (TRIAL ? '' : '<p class="gate-small">The token stays on this device, locked with your password. It is sent to GitHub and nowhere else.</p>');
+        (TRIAL ? '' : '<p class="gate-small">The token is locked with your password and kept on the website in that locked form, so choose a password that is hard to guess: not a word, a name or a date.</p>');
       $('#gate-go').textContent = TRIAL ? 'Set the password' : 'Finish setup';
       $('#gate-alt').hidden = !access.rec;
       $('#gate-alt').textContent = 'Back to the password screen';
     }
     $('#gate-body').innerHTML = h;
-    var fb = $('#gate-file-btn');
-    if (fb) fb.addEventListener('click', function () { $('#gate-file').value = ''; $('#gate-file').click(); });
     var first = $('#gate-body input');
     if (first) { try { first.focus(); } catch (e) {} }
   }
@@ -1282,28 +1312,17 @@
     err.textContent = msg; err.hidden = false;
     $('#gate-go').disabled = false;
   }
-  /* A backup file from another device carries its locked access (and its church details). */
-  function onGateFile(e) {
-    var f = e.target.files && e.target.files[0];
-    if (!f) return;
-    var r = new FileReader();
-    r.onload = function () {
-      var obj = null;
-      try { obj = JSON.parse(String(r.result)); } catch (err) { obj = null; }
-      var rec = obj && obj.app === 'kingprc-bulletin' ? validAccess(obj.access) : null;
-      if (!rec) return gateError('That file does not carry access from another device. Use a backup file saved from the builder after it was set up there.');
-      access.rec = rec;
-      access.state = obj.state || null;
-      gate('unlock', '', 'Type the password used on the other device.');
-    };
-    r.readAsText(f);
-  }
   function enter(tok) {
     token = tok;
     $('#gate').hidden = true;
     $('#gate-body').innerHTML = '';
     document.body.classList.remove('locked');
     if (!appStarted) { appStarted = true; start(); } else { renderEditor(); renderPreview(); }
+    if (TRIAL) return;
+    /* A device set up before the website kept a copy: put the copy there, so its password works everywhere. */
+    queued(function () {
+      return siteAccess().then(function (rec) { if (rec === null && access.rec) return putAccess(access.rec); });
+    }).catch(function () {});
     refreshFromSite();
   }
   function passwordProblem(pw, again) {
@@ -1315,6 +1334,7 @@
     e.preventDefault();
     var mode = $('#gate').getAttribute('data-mode'), pw = ($('#gate-pw') || {}).value || '';
     $('#gate-err').hidden = true;
+    if (mode === 'wait') return;
     if (mode === 'unlock') {
       if (!pw) return gateError('Type the password.');
       $('#gate-go').disabled = true;
@@ -1335,23 +1355,33 @@
     }, function () { throw new Error('GitHub could not be reached. Check the connection and try again.'); });
     check.then(function () { return seal(tok, pw); }).then(function (rec) {
       access.rec = rec;
-      try { localStorage.setItem(ACCESS_KEY, JSON.stringify(rec)); } catch (err) {
-        if (!TRIAL) throw new Error('This browser would not save the setup. Private browsing can cause that.');
-      }
-      enter(tok);
-    }).catch(function (err) { gateError(err && err.message ? err.message : 'That did not work. Try again.'); });
+      keepAccess(rec);
+      if (TRIAL) return;
+      token = tok;
+      return putAccess(rec).catch(function (err) {
+        token = null;
+        throw new Error(err && err.friendly ? err.message : 'The setup could not be saved to the website. Check the connection and try again.');
+      });
+    }).then(function () { enter(tok); })
+      .catch(function (err) { gateError(err && err.message ? err.message : 'That did not work. Try again.'); });
   }
   function changePassword(message) {
     ask('Change the password',
-      '<p>The new password replaces the old one on this device.' + (TRIAL ? '' : ' Other devices keep theirs until you change it there, or open a new backup file from this one.') + '</p>' +
+      '<p>The new password replaces the old one' + (TRIAL ? '.' : ' on every device.') + '</p>' +
       '<label class="f"><span class="f-l">New password (10 characters or more)</span><input type="password" id="np1" autocomplete="new-password"></label>' +
       '<label class="f"><span class="f-l">Type it again</span><input type="password" id="np2" autocomplete="new-password"></label>' +
       (message ? '<p class="gate-err">' + esc(message) + '</p>' : ''),
       'Change the password', function (d) {
         var a = $('#np1', d).value, bad = passwordProblem(a, $('#np2', d).value);
         if (bad) return setTimeout(function () { changePassword(bad); }, 0);
-        seal(token || 'trial', a).then(function (rec) { access.rec = rec; keepAccess(rec); toast('The password is changed.'); })
-          .catch(function () { toast('The password could not be changed.'); });
+        toast('Changing\u2026');
+        seal(token || 'trial', a).then(function (rec) {
+          if (TRIAL) { access.rec = rec; keepAccess(rec); return; }
+          return queued(function () { return putAccess(rec); }).then(function () { access.rec = rec; keepAccess(rec); });
+        }).then(function () { toast('The password is changed.'); }).catch(function (e) {
+          $('#toast').hidden = true;
+          ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached, so the password is unchanged.') + '</p>', 'OK', null, false);
+        });
       });
   }
 
@@ -1558,7 +1588,7 @@
       return;
     }
     if (act === 'export') {
-      saveFile('king-prc-bulletin-backup-' + state.date + '.json', JSON.stringify({ app: 'kingprc-bulletin', v: 1, saved: new Date().toISOString(), state: state, access: localAccess() }, null, 1));
+      saveFile('king-prc-bulletin-backup-' + state.date + '.json', JSON.stringify({ app: 'kingprc-bulletin', v: 1, saved: new Date().toISOString(), state: state }, null, 1));
       return;
     }
     if (act === 'import') { $('#import-file').value = ''; $('#import-file').click(); return; }
@@ -1707,7 +1737,6 @@
 
   function boot() {
     $('#gate-form').addEventListener('submit', onGateSubmit);
-    $('#gate-file').addEventListener('change', onGateFile);
     $('#gate-alt').addEventListener('click', function () {
       if ($('#gate').getAttribute('data-mode') === 'unlock') gate('setup'); else gate('unlock');
     });
@@ -1718,8 +1747,11 @@
       $('#gate-go').hidden = true;
       return;
     }
-    access.rec = localAccess();
-    gate(access.rec ? 'unlock' : 'setup');
+    gate('wait');
+    siteAccess().then(function (rec) {
+      access.rec = rec || localAccess();
+      gate(access.rec ? 'unlock' : 'setup');
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
