@@ -38,7 +38,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Password screen ---------- */
 
-body.locked .bar, body.locked .tabs, body.locked .work { display: none; }
+body.locked .bar, body.locked .tabs, body.locked .work, body.locked .record { display: none; }
 .gate { min-height: 100vh; background: var(--aub); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px 40px; }
 .gate[hidden] { display: none; }
 .gate-card { width: 100%; max-width: 440px; background: var(--paper); border-top: 3px solid var(--gold-rule); padding: 26px 24px 22px; }
@@ -281,6 +281,35 @@ body.is-dragging { -webkit-user-select: none; user-select: none; cursor: grabbin
 .print-steps { margin: 6px 0 0; padding-left: 20px; font-size: 15px; }
 .print-steps li { margin-bottom: 3px; }
 
+/* ---------- Record of sermons, psalms and tunes ---------- */
+
+.record { position: fixed; inset: 0; z-index: 70; background: var(--cream); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.record[hidden] { display: none; }
+body.record-open { overflow: hidden; }
+.record-bar { position: sticky; top: 0; z-index: 2; height: var(--bar-h); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--aub); color: var(--cream); border-bottom: 2px solid var(--gold-rule); }
+.record-bar h2 { font-family: var(--heading); font-weight: 600; font-size: 24px; }
+.record-tabs { position: sticky; top: var(--bar-h); z-index: 2; display: flex; background: var(--paper); border-bottom: 1px solid var(--line); }
+.record-tabs button { flex: 1; border: 0; border-bottom: 3px solid transparent; background: transparent; padding: 11px 4px 8px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.record-tabs button[aria-selected="true"] { color: var(--aub); border-bottom-color: var(--gold-rule); }
+.record-body { max-width: 860px; margin: 0 auto; padding: 18px 16px 70px; }
+.rec-note { background: #fff; border-left: 3px solid var(--gold-rule); padding: 9px 12px; margin-bottom: 16px; font-size: 15px; color: var(--muted); }
+.rec-empty, .rec-sum { margin-bottom: 14px; }
+.rec-h { font-family: var(--heading); font-weight: 600; font-size: 23px; color: var(--aub); margin: 26px 0 10px; }
+.rw { background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--gold-rule); padding: 12px 14px; margin-bottom: 10px; }
+.rw-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.rw h3 { font-family: var(--heading); font-weight: 600; font-size: 22px; color: var(--aub); }
+.rw-svc { font-weight: 600; color: var(--plum); margin: 8px 0 2px; font-size: 15px; }
+.rw dl { margin: 0; display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 3px 10px; }
+.rw dt { color: var(--muted); font-size: 14px; padding-top: 1px; }
+.rw dd { margin: 0; }
+.rec-scroll { overflow-x: auto; background: #fff; border: 1px solid var(--line); }
+table.rec { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.rec th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.rec td { padding: 8px 10px; border-bottom: 1px solid #efe7d6; vertical-align: top; }
+table.rec td:first-child, table.rec td:nth-child(3) { white-space: nowrap; }
+table.rec tr:last-child td { border-bottom: 0; }
+.rec-dl { margin-top: 18px; }
+
 /* ---------- Dialog and toast ---------- */
 
 .dlg { border: 0; border-top: 3px solid var(--gold-rule); padding: 0; max-width: min(460px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); box-shadow: 0 24px 60px rgba(43, 29, 40, 0.4); }
@@ -308,7 +337,7 @@ body.is-dragging { -webkit-user-select: none; user-select: none; cursor: grabbin
 
 @media print {
   html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-  .bar, .tabs, .editor, .dlg, .toast, .fit-warn, .sheet-label, noscript { display: none !important; }
+  .bar, .tabs, .editor, .dlg, .toast, .fit-warn, .sheet-label, .record, .gate, noscript { display: none !important; }
   .work { display: block !important; height: auto !important; }
   .desk, .work[data-tab="edit"] .desk { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; background: none !important; }
   .sheets { display: block !important; }

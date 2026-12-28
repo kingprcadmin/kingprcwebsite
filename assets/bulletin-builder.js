@@ -37,6 +37,7 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function longDate(s) { var d = parseDate(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : ''; }
+  function tinyDate(s) { var d = parseDate(s); return d ? MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate() + ', ' + d.getFullYear() : ''; }
   function shortDate(s) { var d = parseDate(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() : ''; }
   function addDays(s, n) { var d = parseDate(s) || new Date(); d.setDate(d.getDate() + n); return isoDate(d); }
   function weekOfMonth(s) { var d = parseDate(s); return d ? Math.ceil(d.getDate() / 7) : 0; }
@@ -270,11 +271,14 @@
     });
     return out;
   }
+  /* Earlier times this psalm was sung, newest first: from the record on the website and the weeks saved here. */
   function history(key) {
     var out = [];
-    state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (w) {
+    allWeeks().forEach(function (w) {
       if (w.date === state.date) return;
-      allPsalmItems(w.services).forEach(function (it) { if (it.ps === key) out.push({ date: w.date, from: it.from, to: it.to, tune: it.tune }); });
+      w.services.forEach(function (sv) {
+        sv.psalms.forEach(function (x) { if (x.k === key) out.push({ date: w.date, ref: x.ref, tune: x.tune }); });
+      });
     });
     return out;
   }
@@ -346,8 +350,8 @@
     }
     var past = history(it.ps)[0];
     if (past) {
-      var whole = past.from <= 1 && past.to >= p.f.length;
-      h += '<p class="hint">Last sung ' + esc(shortDate(past.date)) + (whole ? '' : ', verses ' + past.from + '\u2013' + past.to) + (past.tune ? ', to ' + esc(past.tune) : '') + '.</p>';
+      var verses = /:(.+?)(\s|$)/.exec(past.ref || '');
+      h += '<p class="hint">Last sung ' + esc(shortDate(past.date)) + (verses ? ', verses ' + esc(verses[1]) : '') + (past.tune ? ', to ' + esc(past.tune) : '') + '.</p>';
     }
     return h;
   }
@@ -434,6 +438,11 @@
       '<div class="btn-row"><button type="button" class="btn btn-line btn-small btn-danger" data-act="unpublish">Take the bulletin off the website</button>' +
       '<button type="button" class="btn btn-line btn-small" data-act="access-reset">Change the password on this device</button></div></section>';
   }
+  function secRecord() {
+    var n = Object.keys(localWeeks()).length;
+    return '<section class="sec"><h2>Record</h2><p class="hint" style="margin:0 0 10px">Every sermon with its text, and every psalm and tune sung, from the weeks you have published or finished.</p>' +
+      '<div class="btn-row" style="margin-top:0"><button type="button" class="btn btn-solid" data-act="record-open">Open the record</button></div></section>';
+  }
   function details(id, title, note, body) {
     return '<details class="sec" data-open="' + id + '"' + (ui.open[id] ? ' open' : '') + '><summary class="sec-sum">' + esc(title) +
       (note ? '<span class="sum-note">' + esc(note) + '</span>' : '') + '</summary>' + body + '</details>';
@@ -509,7 +518,7 @@
     var ed = $('#editor');
     var act = document.activeElement;
     var fid = focusId || (act && ed.contains(act) && act.getAttribute('data-fid'));
-    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secPublish() + secChurch() + secPrint() + secSaved();
+    ed.innerHTML = secWeek() + secService(0) + secService(1) + secNotes() + secAnnouncements() + secPublish() + secRecord() + secChurch() + secPrint() + secSaved();
     if (fid) {
       var t = ed.querySelector('[data-fid="' + fid + '"]');
       if (t) { try { t.focus({ preventScroll: !focusId }); } catch (e) { t.focus(); } }
@@ -804,6 +813,12 @@
       if (r.status !== 200 && r.status !== 201) return ghFail(r.status);
       state.published = { date: state.date, at: payload.published };
       changed(true);
+      var extra = {};
+      extra[state.date] = recordEntry(state.date, state.services);
+      return syncRecord(extra, [state.date]).catch(function () {
+        var e = new Error('The bulletin is published, but the record of sermons and psalms could not be updated. It will catch up the next time you publish.');
+        e.friendly = true; throw e;
+      });
     });
   }
   function unpublishNow() {
@@ -822,6 +837,212 @@
       $('#toast').hidden = true;
       ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
     });
+  }
+
+  /* ---------- Record of sermons, psalms and tunes ----------
+     Each finished or published week is added to bulletin/record.json on the website, so the record is
+     the same on every device. Weeks saved on this device that have not reached the website yet are shown too. */
+
+  var RECORD_PATH = 'bulletin/record.json';
+  var siteRecord = null;        // weeks last read from the website, by date
+  var recordNote = '';
+
+  function recordEntry(date, services) {
+    var out = { date: date, services: [] };
+    (services || []).forEach(function (sv) {
+      if (!sv.on) return;
+      var e = { title: sv.title, sermons: [], psalms: [], readings: [] };
+      sv.items.forEach(function (it) {
+        if (it.type === 'sermon') { if (it.title || it.text) e.sermons.push({ title: it.title, text: it.text, preacher: it.preacher }); }
+        else if (it.type === 'psalm') { if (it.ps) e.psalms.push({ k: it.ps, ref: psalmRef(it), tune: it.tune }); }
+        else if (it.detail && (PRESETS[it.kind] || {}).weekly) e.readings.push({ label: it.label, ref: it.detail });
+      });
+      if (e.sermons.length || e.psalms.length || e.readings.length) out.services.push(e);
+    });
+    return out.services.length ? out : null;
+  }
+  function cleanWeeks(list) {
+    var map = {};
+    (Array.isArray(list) ? list : []).forEach(function (w) {
+      if (!w || !parseDate(w.date) || !Array.isArray(w.services)) return;
+      map[w.date] = {
+        date: w.date,
+        services: w.services.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+          var arr = function (v) { return Array.isArray(v) ? v.filter(function (y) { return y && typeof y === 'object'; }) : []; };
+          return {
+            title: str(x.title, ''),
+            sermons: arr(x.sermons).map(function (y) { return { title: str(y.title, ''), text: str(y.text, ''), preacher: str(y.preacher, '') }; }),
+            psalms: arr(x.psalms).map(function (y) { return { k: str(y.k, ''), ref: str(y.ref, ''), tune: str(y.tune, '') }; }),
+            readings: arr(x.readings).map(function (y) { return { label: str(y.label, ''), ref: str(y.ref, '') }; })
+          };
+        })
+      };
+    });
+    return map;
+  }
+  function localWeeks() {
+    var map = {};
+    state.archive.forEach(function (w) { var e = recordEntry(w.date, w.services); if (e) map[w.date] = e; });
+    return map;
+  }
+  function allWeeks() {
+    var map = {}, site = siteRecord || {}, local = localWeeks();
+    Object.keys(local).forEach(function (d) { map[d] = local[d]; });
+    Object.keys(site).forEach(function (d) { map[d] = site[d]; });
+    return Object.keys(map).sort().reverse().map(function (d) { return map[d]; });
+  }
+  function readRecord() {
+    return gh('GET', API + '/contents/' + RECORD_PATH + '?ref=' + SITE.branch).then(function (r) {
+      if (r.status === 404) return { sha: null, weeks: {} };
+      if (r.status !== 200) return ghFail(r.status);
+      return r.json().then(function (j) {
+        var weeks = {};
+        try { weeks = cleanWeeks(JSON.parse(new TextDecoder().decode(unb64(String(j.content || '').replace(/\s/g, '')))).weeks); } catch (e) { weeks = {}; }
+        return { sha: j.sha, weeks: weeks };
+      });
+    });
+  }
+  function writeRecord(weeks, sha, message) {
+    var list = Object.keys(weeks).sort().map(function (d) { return weeks[d]; });
+    var body = { message: message, content: b64(utf8(JSON.stringify({ v: 1, updated: new Date().toISOString(), weeks: list }, null, 1))), branch: SITE.branch };
+    if (sha) body.sha = sha;
+    return gh('PUT', API + '/contents/' + RECORD_PATH, body).then(function (r) {
+      if (r.status !== 200 && r.status !== 201) return ghFail(r.status);
+      siteRecord = weeks;
+    });
+  }
+  /* Add this device's weeks to the record on the website. Dates in `fresh` replace what is there. */
+  function syncRecord(extra, fresh) {
+    if (TRIAL || !token) return Promise.resolve();
+    return readRecord().then(function (rem) {
+      var mine = localWeeks(), weeks = rem.weeks, dirty = false;
+      Object.keys(extra || {}).forEach(function (d) { if (extra[d]) mine[d] = extra[d]; });
+      Object.keys(mine).forEach(function (d) {
+        var replace = (fresh || []).indexOf(d) !== -1 && JSON.stringify(weeks[d]) !== JSON.stringify(mine[d]);
+        if (!weeks[d] || replace) { weeks[d] = mine[d]; dirty = true; }
+      });
+      siteRecord = weeks;
+      if (dirty) return writeRecord(weeks, rem.sha, 'Record of sermons and psalms');
+    });
+  }
+  function removeFromRecord(date) {
+    state.archive = state.archive.filter(function (w) { return w.date !== date; });
+    changed(true);
+    if (TRIAL || !token) return Promise.resolve();
+    return readRecord().then(function (rem) {
+      siteRecord = rem.weeks;
+      if (!rem.weeks[date]) return;
+      delete rem.weeks[date];
+      return writeRecord(rem.weeks, rem.sha, 'Remove ' + date + ' from the record');
+    });
+  }
+
+  function ranges(nums) {
+    var out = [], i = 0;
+    while (i < nums.length) {
+      var j = i;
+      while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+      out.push(j > i ? nums[i] + '\u2013' + nums[j] : String(nums[i]));
+      i = j + 1;
+    }
+    return out.join(', ');
+  }
+  function recordRows() {
+    var sermons = [], sung = [];
+    allWeeks().forEach(function (w) {
+      w.services.forEach(function (sv) {
+        sv.sermons.forEach(function (x) { sermons.push({ date: w.date, service: sv.title, text: x.text, title: x.title, preacher: x.preacher }); });
+        sv.psalms.forEach(function (x) {
+          var p = PS[x.k];
+          sung.push({ date: w.date, service: sv.title, k: x.k, n: p ? p.n : (parseInt(x.k, 10) || 0), ref: x.ref || ('Psalm ' + x.k), tune: x.tune });
+        });
+      });
+    });
+    return { sermons: sermons, sung: sung };
+  }
+  function recordHTML() {
+    var weeks = allWeeks(), rows = recordRows(), tab = ui.rtab || 'weeks', h = '';
+    var td = function (v) { return '<td>' + esc(v || '') + '</td>'; };
+    if (recordNote) h += '<p class="rec-note">' + esc(recordNote) + '</p>';
+    if (!weeks.length) {
+      return h + '<p class="rec-empty">Nothing is recorded yet. A week is added when you publish its bulletin or start the next week\u2019s.</p>';
+    }
+    if (tab === 'weeks') {
+      weeks.forEach(function (w) {
+        h += '<article class="rw"><div class="rw-head"><h3>' + esc(longDate(w.date)) + '</h3>' +
+          '<button type="button" class="btn btn-line btn-small btn-danger" data-act="record-remove" data-date="' + w.date + '">Remove</button></div>';
+        w.services.forEach(function (sv) {
+          if (w.services.length > 1) h += '<p class="rw-svc">' + esc(sv.title) + '</p>';
+          h += '<dl>';
+          sv.sermons.forEach(function (x) {
+            h += '<dt>Sermon</dt><dd>' + (x.text ? '<b>' + esc(x.text) + '</b>' : '') + (x.title ? (x.text ? ' \u00b7 ' : '') + esc(quoted(x.title)) : '') + (x.preacher ? ' \u00b7 ' + esc(x.preacher) : '') + '</dd>';
+          });
+          if (sv.psalms.length) {
+            h += '<dt>Psalms</dt><dd>' + sv.psalms.map(function (x) { return esc((x.ref || '').replace(/^Psalm /, '')) + (x.tune ? ' <i>(' + esc(x.tune) + ')</i>' : ''); }).join('; ') + '</dd>';
+          }
+          if (sv.readings.length) h += '<dt>Readings</dt><dd>' + sv.readings.map(function (x) { return esc(x.ref); }).join('; ') + '</dd>';
+          h += '</dl>';
+        });
+        h += '</article>';
+      });
+    } else if (tab === 'sermons') {
+      h += '<p class="rec-sum">' + rows.sermons.length + (rows.sermons.length === 1 ? ' sermon' : ' sermons') + ' recorded.</p>' +
+        '<div class="rec-scroll"><table class="rec"><thead><tr><th>Date</th><th>Text</th><th>Title</th><th>Preacher</th></tr></thead><tbody>' +
+        rows.sermons.map(function (x) { return '<tr>' + td(tinyDate(x.date)) + td(x.text) + td(x.title) + td(x.preacher) + '</tr>'; }).join('') + '</tbody></table></div>';
+    } else if (tab === 'psalms') {
+      var by = {}, order = [];
+      rows.sung.forEach(function (x) {
+        if (!by[x.k]) { by[x.k] = { k: x.k, n: x.n, times: 0, last: x.date, tunes: [], label: PS[x.k] ? psalmLabel(PS[x.k]).replace(/ \(C\.M\.\)$/, '') : 'Psalm ' + x.k }; order.push(by[x.k]); }
+        var e = by[x.k];
+        e.times++; if (x.date > e.last) e.last = x.date;
+        if (x.tune && e.tunes.indexOf(x.tune) === -1) e.tunes.push(x.tune);
+      });
+      order.sort(function (a, b) { return a.n - b.n || (a.k < b.k ? -1 : 1); });
+      var sungNums = {}, not = [];
+      order.forEach(function (e) { sungNums[e.n] = true; });
+      for (var n = 1; n <= 150; n++) if (!sungNums[n]) not.push(n);
+      h += '<p class="rec-sum">' + (150 - not.length) + ' of the 150 psalms sung from so far.' + (not.length ? ' Not yet: ' + ranges(not) + '.' : '') + '</p>' +
+        '<div class="rec-scroll"><table class="rec"><thead><tr><th>Psalm</th><th>Times</th><th>Last sung</th><th>Tunes used</th></tr></thead><tbody>' +
+        order.map(function (e) { return '<tr>' + td(e.label) + td(String(e.times)) + td(tinyDate(e.last)) + td(e.tunes.join(', ')) + '</tr>'; }).join('') + '</tbody></table></div>' +
+        '<h3 class="rec-h">Every time a psalm was sung</h3>' +
+        '<div class="rec-scroll"><table class="rec"><thead><tr><th>Date</th><th>Psalm</th><th>Tune</th></tr></thead><tbody>' +
+        rows.sung.map(function (x) { return '<tr>' + td(tinyDate(x.date)) + td(x.ref.replace(/^Psalm /, '')) + td(x.tune) + '</tr>'; }).join('') + '</tbody></table></div>';
+    } else {
+      var tunes = {}, tl = [];
+      rows.sung.forEach(function (x) {
+        if (!x.tune) return;
+        if (!tunes[x.tune]) { tunes[x.tune] = { name: x.tune, times: 0, last: x.date, with: [] }; tl.push(tunes[x.tune]); }
+        var t = tunes[x.tune];
+        t.times++; if (x.date > t.last) t.last = x.date;
+        var short = x.ref.replace(/^Psalm /, '').replace(/[:\s(].*$/, '');
+        if (t.with.indexOf(short) === -1) t.with.push(short);
+      });
+      tl.sort(function (a, b) { return b.times - a.times || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1); });
+      h += '<p class="rec-sum">' + tl.length + (tl.length === 1 ? ' tune' : ' tunes') + ' used so far.</p>' +
+        '<div class="rec-scroll"><table class="rec"><thead><tr><th>Tune</th><th>Times</th><th>Last used</th><th>With psalms</th></tr></thead><tbody>' +
+        tl.map(function (t) { return '<tr>' + td(t.name) + td(String(t.times)) + td(tinyDate(t.last)) + td(t.with.join(', ')) + '</tr>'; }).join('') + '</tbody></table></div>';
+    }
+    if (!TRIAL) {
+      h += '<div class="btn-row rec-dl"><button type="button" class="btn btn-line btn-small" data-act="record-csv" data-kind="sermons">Download the sermons as a spreadsheet</button>' +
+        '<button type="button" class="btn btn-line btn-small" data-act="record-csv" data-kind="psalms">Download the psalms as a spreadsheet</button></div>';
+    }
+    return h;
+  }
+  function renderRecord() {
+    $$('#record [data-rtab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-rtab') === (ui.rtab || 'weeks'))); });
+    $('#record-body').innerHTML = recordHTML();
+  }
+  function openRecord() {
+    $('#record').hidden = false;
+    document.body.classList.add('record-open');
+    recordNote = TRIAL ? 'In this trial the record holds only the weeks saved in this copy. On kingpres.com it is kept on the website, so it is the same on every device.' : 'Checking the website for the latest\u2026';
+    renderRecord();
+    if (TRIAL) return;
+    readRecord().then(function (rem) { siteRecord = rem.weeks; recordNote = ''; renderRecord(); })
+      .catch(function (e) { recordNote = 'The record on the website could not be read just now, so this shows only the weeks saved on this device. ' + (e && e.friendly ? e.message : ''); renderRecord(); });
+  }
+  function csv(rows) {
+    return rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n') + '\r\n';
   }
 
   /* The password screen. */
@@ -877,6 +1098,7 @@
     $('#gate-body').innerHTML = '';
     document.body.classList.remove('locked');
     if (!appStarted) { appStarted = true; start(); } else { renderPreview(); }
+    if (!TRIAL) readRecord().then(function (rem) { siteRecord = rem.weeks; renderEditor(); }).catch(function () {});
   }
   function onGateSubmit(e) {
     e.preventDefault();
@@ -999,6 +1221,8 @@
   }
   function startNextWeek(keepAnn) {
     archiveCurrent();
+    var finished = state.date;
+    syncRecord({}, [finished]).catch(function () {});   // best effort; it catches up at the next publish
     state.date = addDays(state.date, 7);
     state.services.forEach(function (s) {
       s.items.forEach(function (it) {
@@ -1016,9 +1240,9 @@
     toast('Ready for ' + longDate(state.date) + '. Last week is under Saved weeks.');
   }
 
-  function saveFile(name, text) {
+  function saveFile(name, text, type) {
     var a = document.createElement('a');
-    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    var url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 500);
@@ -1072,6 +1296,26 @@
         try { localStorage.removeItem(ACCESS_KEY); } catch (e) {}
         token = null; gate('setup');
       });
+    }
+    if (act === 'record-open') return openRecord();
+    if (act === 'record-close') { $('#record').hidden = true; document.body.classList.remove('record-open'); return; }
+    if (act === 'record-remove') {
+      var rd = b.getAttribute('data-date');
+      return ask('Remove ' + longDate(rd) + ' from the record?', '<p>Its sermon, psalms and tunes are taken out of the record' + (TRIAL ? '' : ' on the website') + ', and the saved week is deleted from this device. It cannot be brought back.</p>', 'Remove it', function () {
+        removeFromRecord(rd).then(function () { renderRecord(); toast('Removed from the record.'); }).catch(function (e) {
+          renderRecord();
+          ask('That did not go through', '<p>' + esc(e && e.friendly ? e.message : 'The website could not be reached. Check the connection and try again.') + '</p>', 'OK', null, false);
+        });
+      });
+    }
+    if (act === 'record-csv') {
+      var rr = recordRows();
+      if (b.getAttribute('data-kind') === 'sermons') {
+        saveFile('king-prc-sermons.csv', csv([['Date', 'Service', 'Text', 'Title', 'Preacher']].concat(rr.sermons.map(function (x) { return [x.date, x.service, x.text, x.title, x.preacher]; }))), 'text/csv');
+      } else {
+        saveFile('king-prc-psalms-sung.csv', csv([['Date', 'Service', 'Psalm', 'Tune']].concat(rr.sung.map(function (x) { return [x.date, x.service, x.ref, x.tune]; }))), 'text/csv');
+      }
+      return;
     }
     if (act === 'week-open') {
       var w = state.archive.filter(function (x) { return x.date === b.getAttribute('data-date'); })[0];
@@ -1220,6 +1464,7 @@
     }, true);
     document.addEventListener('click', onClick);
     $('#import-file').addEventListener('change', onImport);
+    $$('#record [data-rtab]').forEach(function (b) { b.addEventListener('click', function () { ui.rtab = b.getAttribute('data-rtab'); renderRecord(); }); });
     $$('.tabs button').forEach(function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); }); });
     var wasSmall = SMALL.matches;
     window.addEventListener('resize', function () {
